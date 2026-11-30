@@ -1,0 +1,58 @@
+# Caddyfile para OtorrinoNet — equivalente a scripts/nginx-otorrinonet.conf
+#
+# Instalar en /etc/caddy/Caddyfile (Caddy lo lee de ahí por defecto).
+# Caddy obtiene y renueva el certificado HTTPS automáticamente (Let's Encrypt)
+# — no hace falta certbot ni bloques HTTPS manuales.
+#
+# Requisitos previos:
+#   - DNS de otorrinonet.com y www apuntando a la IP del VPS.
+#   - Puertos 80 y 443 abiertos (ufw allow 'Caddy Full' o 80,443/tcp).
+#   - El correo autohospedado (Postfix/Dovecot) NO usa 80/443, no hay conflicto;
+#     pero los vhosts de correo que hoy sirve nginx (mail.otorrinonet.conf,
+#     mta-sts.conf) hay que traerlos a este Caddyfile o dejar nginx solo para ellos.
+
+otorrinonet.com, www.otorrinonet.com {
+	# Equivalente a client_max_body_size 10M
+	request_body {
+		max_size 10MB
+	}
+
+	# Estáticos de Next.js servidos directo desde disco (sin pasar por el proxy).
+	# handle_path quita el prefijo /_next/static/ antes de buscar en disco.
+	handle /_next/static/* {
+		root * /var/www/otorrinonet2/.next/static
+		header Cache-Control "public, immutable"
+		file_server
+	}
+
+	# Imágenes/archivos públicos subidos por la app (tienda, etc.).
+	handle /assets/* {
+		root * /var/www/otorrinonet2/public
+		header Cache-Control "public, immutable"
+		file_server
+	}
+
+	# Todo lo demás va al proceso de Next.js administrado por PM2.
+	# Caddy reenvía Host, X-Forwarded-For y X-Forwarded-Proto automáticamente,
+	# y soporta WebSocket (Upgrade) sin configuración extra.
+	handle {
+		reverse_proxy 127.0.0.1:5000
+	}
+}
+
+# --- Correo autohospedado (traer lo que hoy está en nginx) ---
+# nginx sirve estos vhosts en 443; si se retira nginx hay que portarlos:
+#
+# mail.otorrinonet.com {
+#     # ... copiar de /etc/nginx/conf.d/mail.otorrinonet.conf
+#     reverse_proxy 127.0.0.1:<puerto-del-webmail-o-autoconfig>
+# }
+#
+# mta-sts.otorrinonet.com {
+#     # ... copiar de /etc/nginx/sites-enabled/mta-sts.conf
+#     # (sirve /.well-known/mta-sts.txt)
+#     respond /.well-known/mta-sts.txt 200 {
+#         body "version: STSv1\nmode: enforce\nmx: mail.otorrinonet.com\nmax_age: 604800\n"
+#         close
+#     }
+# }
