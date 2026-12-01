@@ -1,0 +1,119 @@
+# ==============================================================================
+# Caddyfile — OtorrinoNet (Producción)
+# ==============================================================================
+# Servidor web y proxy inverso para OtorrinoNet y servicios satélite.
+#
+# Arquitectura:
+#   - Aplicación principal (Next.js 16 / PM2): http://127.0.0.1:5000
+#   - Servidor push autoalojado (ntfy):        http://127.0.0.1:8080
+#
+# Cumplimiento normativo:
+#   - LFPDPPP (Privacidad y protección de datos)
+#   - NOM-004-SSA3-2012 y NOM-024-SSA3-2012 (Seguridad en expedientes clínicos)
+#   - HSTS preload, mitigación de MIME sniffing, clickjacking, y ocultamiento de Server.
+#   - Soporte para HTTP/3 (QUIC) en UDP 443.
+#
+# Instalación en el servidor:
+#   sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
+#   sudo caddy validate --config /etc/caddy/Caddyfile
+#   sudo systemctl reload caddy
+# ==============================================================================
+
+{
+	# Opciones globales
+	admin off
+	email drviverosorl@gmail.com
+
+	# Logs de auditoría y accesos en formato JSON
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 50mb
+			roll_keep 10
+			roll_keep_for 90d
+		}
+		format json
+	}
+}
+
+# ------------------------------------------------------------------------------
+# 1. Aplicación Principal: otorrinonet.com & www.otorrinonet.com
+# ------------------------------------------------------------------------------
+otorrinonet.com, www.otorrinonet.com {
+	# Compresión de respuestas (Zstandard con fallback a Gzip)
+	encode zstd gzip
+
+	# Límite de carga de archivos (10 MB para consentimientos, PDFs y recetas)
+	request_body {
+		max_size 10MB
+	}
+
+	# Cabeceras de seguridad estrictas a nivel transporte y protocolo
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# Ocultar cabeceras de huella tecnológica
+		-Server
+		-X-Powered-By
+	}
+
+	# Estáticos de Next.js generados en build: servidos directo desde disco
+	handle_path /_next/static/* {
+		root * /var/www/otorrinonet2/.next/static
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Activos públicos estáticos (imágenes de la tienda, avatares, etc.)
+	handle /assets/* {
+		root * /var/www/otorrinonet2/public
+		header Cache-Control "public, max-age=86400, stale-while-revalidate=604800"
+		file_server
+	}
+
+	# Favicon y manifiestos estáticos directos
+	handle /favicon.ico {
+		root * /var/www/otorrinonet2/public
+		file_server
+	}
+
+	# Proxy inverso al proceso Next.js administrado por PM2
+	# Las políticas CSP dinámicas (con nonce criptográfico) son emitidas por src/proxy.ts
+	handle {
+		reverse_proxy 127.0.0.1:5000 {
+			# Cabeceras requeridas para el rate-limiting y auditoría de accesos (src/lib/audit.ts)
+			header_up Host {host}
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+}
+
+# ------------------------------------------------------------------------------
+# 2. Servidor de Notificaciones Push: ntfy.otorrinonet.com
+# ------------------------------------------------------------------------------
+ntfy.otorrinonet.com {
+	# Compresión zstd/gzip para peticiones regulares
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+		-X-Powered-By
+	}
+
+	# Proxy hacia ntfy local con soporte SSE / streaming en tiempo real y WebSockets
+	reverse_proxy 127.0.0.1:8080 {
+		# flush_interval -1 es obligatorio para SSE (Server-Sent Events) sin buffering
+		flush_interval -1
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}

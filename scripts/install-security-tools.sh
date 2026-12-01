@@ -51,10 +51,15 @@ fi
 # El paquete también trae su propio timer systemd, separado del cron.daily.
 systemctl disable --now chkrootkit.timer 2>/dev/null || true
 
-log "Configurando fail2ban (sshd + nginx)"
+log "Configurando fail2ban (sshd + web server)"
 cat > /etc/fail2ban/jail.local <<'EOF'
 [sshd]
 enabled = true
+EOF
+
+# Si nginx está instalado y tiene logs, habilitar sus jails
+if [[ -d /var/log/nginx ]]; then
+  cat >> /etc/fail2ban/jail.local <<'EOF'
 
 [nginx-http-auth]
 enabled = true
@@ -64,6 +69,7 @@ logpath = /var/log/nginx/error.log
 enabled = true
 logpath = /var/log/nginx/access.log
 EOF
+fi
 systemctl enable --now fail2ban
 systemctl restart fail2ban
 

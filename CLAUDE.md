@@ -82,7 +82,7 @@ Sistema clínico para el consultorio de otorrinolaringología del **Dr. Alejandr
 - **Push notifications al staff (ntfy)**: servidor autoalojado, topics, integraciones en citas, contacto y pedidos.
 - **Cobros (honorarios)**: catálogo de montos, modelo, server actions, UI en `/staff/cobros`.
 - **Agenda — Bloqueo de fechas**: bloqueo de rangos de fechas para citas médicas.
-- **Infraestructura (VPS)**: PM2, configuración de Nginx.
+- **Infraestructura (VPS)**: PM2, servidor web y proxy inverso Caddy (`deploy/Caddyfile`).
 - **Certificación NOM-024-SSA3-2012**: estado de tracks (1, 2 y 3 completados; 4 en SGSI), reglas GIIS-B015.
 
 ---

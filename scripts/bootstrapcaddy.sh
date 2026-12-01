@@ -85,6 +85,7 @@ apt-get install -y ufw
 ufw allow OpenSSH
 ufw allow 80/tcp
 ufw allow 443/tcp
+ufw allow 443/udp   # HTTP/3 (QUIC) soportado nativamente por Caddy
 # Correo autoalojado (Postfix/Dovecot) corre en esta misma instancia:
 ufw allow 25/tcp    # SMTP (transferencia entre servidores)
 ufw allow 465/tcp   # SMTPS (submission TLS implícito)
@@ -109,8 +110,16 @@ log "Preparando carpeta de la app en ${APP_DIR}"
 mkdir -p "${APP_DIR}"
 chown "${APP_USER}:${APP_USER}" "${APP_DIR}"
 
-log "Instalando config de Caddy (HTTPS automático en el primer request)"
-cp "${SCRIPT_DIR}/Caddyfile" /etc/caddy/Caddyfile
+log "Preparando directorio de logs para Caddy"
+mkdir -p /var/log/caddy
+chown -R caddy:caddy /var/log/caddy
+
+log "Instalando config de Caddy (HTTPS automático con Let's Encrypt / ZeroSSL)"
+if [[ -f "${SCRIPT_DIR}/../deploy/Caddyfile" ]]; then
+  cp "${SCRIPT_DIR}/../deploy/Caddyfile" /etc/caddy/Caddyfile
+else
+  cp "${SCRIPT_DIR}/Caddyfile" /etc/caddy/Caddyfile
+fi
 caddy validate --config /etc/caddy/Caddyfile
 systemctl reload caddy
 

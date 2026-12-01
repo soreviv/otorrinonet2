@@ -50,7 +50,7 @@
 | **Push** | ntfy autoalojado (notificaciones al staff: nueva cita, contacto, pedido) |
 | **Captcha** | Cloudflare Turnstile |
 | **Tests** | Vitest + jsdom + @testing-library/react + Playwright |
-| **Infraestructura** | Node.js 20+ / PM2 / Nginx / VPS |
+| **Infraestructura** | Node.js 20+ / PM2 / Caddy / VPS |
 
 ---
 

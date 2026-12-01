@@ -19,7 +19,7 @@ Plataforma integral para la práctica privada del **Dr. Alejandro Viveros Domín
 | **Push** | ntfy autoalojado (notificaciones al staff: nueva cita, contacto, pedido) |
 | **Captcha** | Cloudflare Turnstile |
 | **Tests** | Vitest + jsdom + @testing-library/react + Playwright |
-| **Infraestructura** | Node.js 20+ / PM2 / Nginx / VPS |
+| **Infraestructura** | Node.js 20+ / PM2 / Caddy (HTTP/3) / VPS |
 
 ---
 
@@ -210,16 +210,23 @@ src/e2e/
 
 ---
 
-## Despliegue en Producción (PM2)
+## Despliegue en Producción (PM2 + Caddy)
+
+Para un despliegue completo desde cero en un VPS nuevo con Ubuntu/Debian, consulta la guía detallada en [`docs/DESPLIEGUE_VPS_CADDY.md`](./docs/DESPLIEGUE_VPS_CADDY.md) o utiliza el script automatizado [`scripts/bootstrapcaddy.sh`](./scripts/bootstrapcaddy.sh).
 
 ```bash
 # 1. Compilar el proyecto
 npm run build
 
-# 2. Iniciar proceso en PM2 (config declarativa en ecosystem.config.cjs)
+# 2. Iniciar proceso en PM2 (config declarativa en ecosystem.config.cjs en puerto 5000)
 pm2 start ecosystem.config.cjs
 pm2 save
 pm2 startup
+
+# 3. Servidor Web y Proxy Inverso (Caddy con HTTPS automático y HTTP/3)
+sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
+sudo caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl reload caddy
 ```
 
 **Actualización continua en VPS:**
@@ -227,6 +234,8 @@ pm2 startup
 git pull origin master
 npm run build
 pm2 restart otorrinonet
+# Si hubo cambios en deploy/Caddyfile:
+# sudo cp deploy/Caddyfile /etc/caddy/Caddyfile && sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
 ```
 
 ---

@@ -50,10 +50,10 @@ Ver [`CLAUDE.md`](./CLAUDE.md) y [`README.md`](./README.md) para el stack comple
 
 ### Infraestructura
 
-- La configuración activa de Nginx en VPS está en `/etc/nginx/conf.d/otorrinonet.conf` (o `/etc/nginx/sites-available/otorrinonet.conf` con symlink a `sites-enabled/`).
-- Después de cambiar la configuración de Nginx:
+- La configuración activa del servidor web y proxy inverso (Caddy) está en `/etc/caddy/Caddyfile` (referencia en repositorio: `deploy/Caddyfile` o `scripts/Caddyfile`).
+- Después de cambiar la configuración de Caddy:
   ```bash
-  nginx -t && nginx -s reload
+  caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
   ```
 - Después de un rebuild de producción con PM2:
   ```bash
@@ -69,7 +69,7 @@ Ver [`CLAUDE.md`](./CLAUDE.md) y [`README.md`](./README.md) para el stack comple
 2. Realizar cambios mínimos y específicos — evitar refactorizaciones de código no relacionadas con la tarea.
 3. Si se modifica el esquema de Prisma: ejecutar `npx prisma db push && npx prisma generate`.
 4. Si se modifica código de producción: el usuario realizará el rebuild y reinicio en PM2.
-5. Verificar con `nginx -t` antes de recargar Nginx.
+5. Verificar con `caddy validate --config /etc/caddy/Caddyfile` antes de recargar Caddy.
 
 ---
 
