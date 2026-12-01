@@ -12,6 +12,7 @@
 set -euo pipefail
 
 APP_ENV="/var/www/otorrinonet2/.env"
+SECURITY_ENV="/etc/otorrinonet-security-scans.env"
 BACKUP_ROOT="/var/backups/otorrinonet"
 GPG_RECIPIENT="604767D2A98DF0F806A522B0CC65CC82AD55E625"  # OtorrinoNet Backup (backupkey mail.otorrinonet.com)
 LOG="/var/log/otorrinonet-backup.log"
@@ -25,9 +26,42 @@ RETENCION_MENSUAL=365
 
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG"; }
 
+extraer_env() {
+  local archivo="$1" clave="$2"
+  [[ -f "$archivo" ]] || return 0
+  grep -m1 "^${clave}=" "$archivo" | cut -d= -f2- | sed 's/^["'\'']\|["'\'']$//g' || true
+}
+
 enviar_alerta() {
   local asunto="$1" cuerpo="$2"
-  echo "$cuerpo" | mail -s "$asunto" "$ALERTA_EMAIL" 2>>"$LOG" || log "AVISO: no se pudo enviar el correo de alerta"
+  local ntfy_url="" ntfy_topic="" ntfy_token=""
+
+  # 1. Notificación push vía ntfy (prioriza topic de seguridad/ops; fallback a .env de la app)
+  if [[ -f "$SECURITY_ENV" ]]; then
+    ntfy_url="$(extraer_env "$SECURITY_ENV" "NTFY_BASE_URL")"
+    ntfy_topic="$(extraer_env "$SECURITY_ENV" "NTFY_SECURITY_TOPIC")"
+    ntfy_token="$(extraer_env "$SECURITY_ENV" "NTFY_SECURITY_TOKEN")"
+  fi
+  if [[ -z "$ntfy_url" || -z "$ntfy_topic" || -z "$ntfy_token" ]] && [[ -f "$APP_ENV" ]]; then
+    ntfy_url="${ntfy_url:-$(extraer_env "$APP_ENV" "NTFY_BASE_URL")}"
+    ntfy_topic="${ntfy_topic:-$(extraer_env "$APP_ENV" "NTFY_STAFF_TOPIC")}"
+    ntfy_token="${ntfy_token:-$(extraer_env "$APP_ENV" "NTFY_STAFF_TOKEN")}"
+  fi
+
+  if [[ -n "$ntfy_url" && -n "$ntfy_topic" && -n "$ntfy_token" ]] && command -v curl >/dev/null 2>&1; then
+    curl -sf -H "Authorization: Bearer ${ntfy_token}" \
+      -H "Title: ${asunto}" \
+      -H "Priority: high" \
+      -H "Tags: rotating_light" \
+      -d "$cuerpo" \
+      "${ntfy_url%/}/${ntfy_topic}" >>"$LOG" 2>&1 \
+      || log "AVISO: no se pudo publicar la alerta en ntfy"
+  fi
+
+  # 2. Correo local (si hay MTA / mail instalado)
+  if command -v mail >/dev/null 2>&1; then
+    echo "$cuerpo" | mail -s "$asunto" "$ALERTA_EMAIL" 2>>"$LOG" || log "AVISO: no se pudo enviar el correo de alerta"
+  fi
 }
 
 limpiar() { rm -rf "$TMPDIR"; }
@@ -44,8 +78,11 @@ fallar() {
 exec 9>"$LOCK"
 flock -n 9 || { log "ERROR: ya hay un backup en curso, se omite esta corrida"; exit 1; }
 
-DATABASE_URL="$(grep -m1 '^DATABASE_URL=' "$APP_ENV" | cut -d= -f2- | sed 's/^["'\'']\|["'\'']$//g')"
+DATABASE_URL="$(extraer_env "$APP_ENV" "DATABASE_URL")"
 [[ -n "$DATABASE_URL" ]] || fallar "no se pudo leer DATABASE_URL de ${APP_ENV}"
+
+gpg --homedir /root/.gnupg --list-keys "$GPG_RECIPIENT" >/dev/null 2>&1 \
+  || fallar "no se encontró la llave pública GPG (${GPG_RECIPIENT}) en /root/.gnupg"
 
 HOY=$(date +%Y-%m-%d)
 BASENAME="otorrinonet_${HOY}"

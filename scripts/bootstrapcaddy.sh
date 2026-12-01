@@ -123,6 +123,26 @@ fi
 caddy validate --config /etc/caddy/Caddyfile
 systemctl reload caddy
 
+log "Instalando scripts operativos, unidades systemd y logrotate"
+for bin_script in backup-db-otorrinonet.sh run-security-scans.sh; do
+  if [[ -f "${SCRIPT_DIR}/${bin_script}" ]]; then
+    install -m 755 "${SCRIPT_DIR}/${bin_script}" "/usr/local/bin/${bin_script}"
+  fi
+done
+for unit_file in backup-db-otorrinonet.service backup-db-otorrinonet.timer security-scans.service security-scans.timer; do
+  if [[ -f "${SCRIPT_DIR}/${unit_file}" ]]; then
+    install -m 644 "${SCRIPT_DIR}/${unit_file}" "/etc/systemd/system/${unit_file}"
+  fi
+done
+if [[ -f "${SCRIPT_DIR}/otorrinonet-backup.logrotate" ]]; then
+  install -m 644 "${SCRIPT_DIR}/otorrinonet-backup.logrotate" /etc/logrotate.d/otorrinonet-backup
+fi
+if [[ -f "${SCRIPT_DIR}/otorrinonet-security-scans.logrotate" ]]; then
+  install -m 644 "${SCRIPT_DIR}/otorrinonet-security-scans.logrotate" /etc/logrotate.d/otorrinonet-security-scans
+fi
+systemctl daemon-reload
+systemctl enable --now backup-db-otorrinonet.timer 2>/dev/null || true
+
 cat <<SUMMARY
 
 ======================================================================
@@ -131,8 +151,9 @@ cat <<SUMMARY
   PostgreSQL : base "${DB_NAME}", usuario "${DB_USER}"
   Credenciales: ${CREDS_FILE}  (DATABASE_URL listo para copiar a .env)
   App dir    : ${APP_DIR}  (dueño: ${APP_USER})
-  Caddy      : puertos 80/443, config en /etc/caddy/Caddyfile
+  Caddy      : puertos 80/443 (TCP+UDP/HTTP3), config en /etc/caddy/Caddyfile
                (HTTPS Let's Encrypt automático — no requiere certbot)
+  Timers     : backup-db-otorrinonet.timer habilitado (falta importar llave pública GPG)
   Node       : $(node -v)   npm: $(npm -v)   PM2: $(pm2 -v)
 
   Pendiente (manual):
@@ -145,10 +166,11 @@ cat <<SUMMARY
    [usuario ${APP_USER}] 4. cd ${APP_DIR} && npm install && npx prisma db push && npm run build
    [usuario ${APP_USER}] 5. pm2 start ecosystem.config.cjs && pm2 save
    [usuario ${APP_USER}] 6. pm2 startup   (imprime un comando — ese comando sí se corre como root)
-   [en el registrador]   7. Apuntar el DNS del dominio a la Elastic IP de esta instancia
-   [root]                8. (Opcional) Traer al /etc/caddy/Caddyfile los vhosts de correo que
-                            hoy sirven nginx (mail.otorrinonet.conf, mta-sts.conf) y recargar:
-                            systemctl reload caddy
-   [root]                9. Verificar el cert: curl -I https://otorrinonet.com
+   [root]                7. Instalar y levantar ntfy en 127.0.0.1:8080 (para ntfy.otorrinonet.com)
+   [root]                8. Correr ${APP_DIR}/scripts/install-security-tools.sh, crear
+                            /etc/otorrinonet-security-scans.env y habilitar security-scans.timer
+   [root]                9. Importar llave pública GPG para backups: gpg --homedir /root/.gnupg --import <pubkey.asc>
+   [en el registrador]  10. Apuntar DNS de otorrinonet.com, www y ntfy a la IP del VPS
+   [root]               11. Verificar el cert: curl -I https://otorrinonet.com
 ======================================================================
 SUMMARY

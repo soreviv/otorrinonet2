@@ -61,18 +61,39 @@ if [[ -n "$PRIVATE_KEY_FILE" ]]; then
   gpg --batch --yes --import "$PRIVATE_KEY_FILE" 2>>"$LOG" || fallar "Falla al importar la llave privada GPG."
 fi
 
-# 4. Descifrado, descompresión y restauración en flujo directo (Stream)
-log "Iniciando proceso de descifrado, descompresión y restauración en memoria (streaming)..."
+# 4. Verificar que la aplicación no esté activa sobre la BD
+if command -v pm2 >/dev/null 2>&1 && pm2 describe otorrinonet 2>/dev/null | grep -q "online"; then
+  fallar "El proceso PM2 'otorrinonet' está en ejecución. Detén la app antes de restaurar: pm2 stop otorrinonet"
+fi
+
+# 5. Validar integridad del archivo cifrado y comprimido ANTES de tocar la base de datos
+log "Verificando integridad GPG y gzip de '$BACKUP_FILE'..."
 
 GPG_OPTS=(--batch --yes --quiet)
 if [[ -n "$PASSPHRASE" ]]; then
   GPG_OPTS+=(--pinentry-mode loopback --passphrase "$PASSPHRASE")
 fi
 
+set +e
+gpg "${GPG_OPTS[@]}" --decrypt "$BACKUP_FILE" 2>>"$LOG" | gzip -t 2>>"$LOG"
+VERIFY_STATUS=("${PIPESTATUS[@]}")
+set -e
+
+[[ "${VERIFY_STATUS[0]}" -eq 0 ]] || fallar "Falla al descifrar '$BACKUP_FILE' con GPG (revisar llave privada o passphrase)."
+[[ "${VERIFY_STATUS[1]}" -eq 0 ]] || fallar "El archivo '$BACKUP_FILE' está corrupto (falló la verificación gzip)."
+
+# 6. Descifrado, descompresión y restauración en flujo directo (Stream) en una sola transacción
+log "Iniciando restauración en memoria (streaming)..."
+
+set +e
 gpg "${GPG_OPTS[@]}" --decrypt "$BACKUP_FILE" 2>>"$LOG" \
   | gzip -d -c 2>>"$LOG" \
-  | pg_restore --clean --if-exists --no-owner --no-privileges -d "$DATABASE_URL" 2>>"$LOG" || {
-    log "AVISO: La restauración finalizó con advertencias o errores menores."
-  }
+  | pg_restore --clean --if-exists --no-owner --no-privileges --single-transaction --exit-on-error -d "$DATABASE_URL" 2>>"$LOG"
+RESTORE_STATUS=("${PIPESTATUS[@]}")
+set -e
 
-log "Restauración completada exitosamente desde '$BACKUP_FILE'."
+[[ "${RESTORE_STATUS[0]}" -eq 0 ]] || fallar "Falla en gpg durante la restauración."
+[[ "${RESTORE_STATUS[1]}" -eq 0 ]] || fallar "Falla en gzip durante la restauración."
+[[ "${RESTORE_STATUS[2]}" -eq 0 ]] || fallar "pg_restore falló (código ${RESTORE_STATUS[2]}); la transacción fue revertida. Revisar ${LOG}."
+
+log "Restauración completada exitosamente desde '$BACKUP_FILE'. Recuerda iniciar la app: pm2 start otorrinonet"

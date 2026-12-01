@@ -20,6 +20,11 @@ log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG"; }
 exec 9>"$LOCK"
 flock -n 9 || { log "ERROR: ya hay un escaneo en curso, se omite esta corrida"; exit 1; }
 
+if [[ ! -f "$CREDS" ]]; then
+  log "ERROR: no se encontró el archivo de credenciales ntfy en ${CREDS}"
+  exit 1
+fi
+
 # shellcheck source=/dev/null
 source "$CREDS"
 
@@ -72,10 +77,20 @@ fi
 # el VPS a diario con un escaneo de archivos completo.
 if [[ "$(date +%u)" -eq 7 ]]; then
   log "Domingo: iniciando clamscan"
-  CLAMSCAN_OUT=$(clamscan -r /var/www /home /root /tmp --infected 2>&1) || true
+  if CLAMSCAN_OUT=$(nice -n 19 ionice -c3 clamscan -r /var/www /home /root /tmp \
+      --exclude-dir='^.*/node_modules(/|$)' \
+      --exclude-dir='^.*/\.git(/|$)' \
+      --infected 2>&1); then
+    CLAMSCAN_RC=0
+  else
+    CLAMSCAN_RC=$?
+  fi
   echo "$CLAMSCAN_OUT" >>"$LOG"
-  if echo "$CLAMSCAN_OUT" | grep -q "Infected files: [1-9]"; then
+  if [[ "$CLAMSCAN_RC" -eq 1 ]] || echo "$CLAMSCAN_OUT" | grep -q "Infected files: [1-9]"; then
     HALLAZGOS+=$'\n'"clamscan encontró archivos infectados — revisar ${LOG} en $(hostname)."
+  elif [[ "$CLAMSCAN_RC" -gt 1 ]]; then
+    # 0 = limpio, 1 = infectado, >1 = error de ejecución (OOM, firmas corruptas, etc.)
+    HALLAZGOS+=$'\n'"clamscan terminó con error (código ${CLAMSCAN_RC}) sin completar el escaneo — revisar ${LOG} en $(hostname)."
   fi
 else
   log "No es domingo, se omite clamscan"

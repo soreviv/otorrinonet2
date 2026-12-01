@@ -57,7 +57,32 @@ cat > /etc/fail2ban/jail.local <<'EOF'
 enabled = true
 EOF
 
-# Si nginx está instalado y tiene logs, habilitar sus jails
+# Si Caddy está instalado (o existe /var/log/caddy), habilitar filtro JSON y jail para Caddy
+if command -v caddy >/dev/null 2>&1 || [[ -d /var/log/caddy ]]; then
+  mkdir -p /var/log/caddy
+  touch /var/log/caddy/access.log
+  id -u caddy >/dev/null 2>&1 && chown -R caddy:caddy /var/log/caddy || true
+
+  cat > /etc/fail2ban/filter.d/caddy-status.conf <<'EOF'
+[Definition]
+failregex = ^\{.*"(?:client_ip|remote_ip)":"<HOST>(?::\d+)?".*"status":(?:401|403|404)\b.*\}$
+ignoreregex =
+EOF
+
+  cat >> /etc/fail2ban/jail.local <<'EOF'
+
+[caddy-status]
+enabled = true
+port = http,https
+filter = caddy-status
+logpath = /var/log/caddy/access.log
+maxretry = 20
+findtime = 300
+bantime = 3600
+EOF
+fi
+
+# Si nginx está instalado y tiene logs, habilitar sus jails (legacy)
 if [[ -d /var/log/nginx ]]; then
   cat >> /etc/fail2ban/jail.local <<'EOF'
 
