@@ -9,7 +9,11 @@ updates:
       day: "monday"
       time: "08:00"
       timezone: "America/Mexico_City"
-    open-pull-requests-limit: 10
+    open-pull-requests-limit: 5
+    # Esperar 5 días tras publicarse una versión antes de proponerla
+    # (mitiga paquetes comprometidos; no aplica a actualizaciones de seguridad)
+    cooldown:
+      default-days: 5
     labels:
       - "dependencies"
       - "npm"
@@ -39,6 +43,24 @@ updates:
           - "@types/*"
           - "postcss"
           - "tailwindcss"
+      # Stripe: cliente y Elements deben ir sincronizados
+      stripe:
+        patterns:
+          - "@stripe/*"
+          - "stripe"
+      # Todo lo demás (menor/parche) en un solo PR semanal.
+      # Los saltos mayores siguen llegando en PR individual para revisarlos.
+      npm-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+      # Arreglos de seguridad agrupados en un solo PR
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
     ignore:
       # Evitar saltos de major automáticos en dependencias críticas
       - dependency-name: "next"
@@ -48,7 +70,7 @@ updates:
       - dependency-name: "@prisma/client"
         update-types: ["version-update:semver-major"]
 
-  # Acciones de GitHub (si se añaden workflows en el futuro)
+  # Acciones de GitHub (claude.yml, claude-code-review.yml)
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
@@ -56,8 +78,15 @@ updates:
       day: "monday"
       time: "08:00"
       timezone: "America/Mexico_City"
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 5
     labels:
       - "dependencies"
       - "github-actions"
+    groups:
+      actions:
+        patterns:
+          - "*"
     commit-message:
       prefix: "chore"
