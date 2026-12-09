@@ -27,8 +27,8 @@
     "@marsidev/react-turnstile": "^1.5.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
-    "@stripe/react-stripe-js": "^6.3.0",
-    "@stripe/stripe-js": "^9.15.0",
+    "@stripe/react-stripe-js": "^8.0.0",
+    "@stripe/stripe-js": "^10.5.0",
     "@tailwindcss/typography": "^0.5.4",
     "bcryptjs": "^3.0.3",
     "critters": "^0.0.23",
@@ -44,7 +44,7 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "recharts": "^3.8.1",
-    "stripe": "^22.6.2",
+    "stripe": "^23.2.0",
     "zod": "^4.6.7"
   },
   "overrides": {
