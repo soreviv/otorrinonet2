@@ -14,8 +14,8 @@ module.exports = {
       env: {
         NODE_ENV: 'production',
       },
-      out_file: '/home/ubuntu/.pm2/logs/otorrinonet-out.log',
-      error_file: '/home/ubuntu/.pm2/logs/otorrinonet-error.log',
+      out_file: '/home/soreviv/.pm2/logs/otorrinonet-out.log',
+      error_file: '/home/soreviv/.pm2/logs/otorrinonet-error.log',
     },
   ],
 }

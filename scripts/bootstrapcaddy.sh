@@ -19,7 +19,7 @@ if [[ $EUID -ne 0 ]]; then
   exit 1
 fi
 
-APP_USER="ubuntu"
+APP_USER="soreviv"
 APP_DIR="/var/www/otorrinonet2"
 DB_NAME="otorrinonet"
 DB_USER="otorrinonet"
@@ -120,8 +120,11 @@ if [[ -f "${SCRIPT_DIR}/../deploy/Caddyfile" ]]; then
 else
   cp "${SCRIPT_DIR}/Caddyfile" /etc/caddy/Caddyfile
 fi
-caddy validate --config /etc/caddy/Caddyfile
-systemctl reload caddy
+# Validar como caddy: si root valida primero, crea access.log con dueño root
+# y el servicio no puede abrirlo. restart (no reload) porque el Caddyfile usa `admin off`.
+runuser -u caddy -- caddy validate --config /etc/caddy/Caddyfile
+chown -R caddy:caddy /var/log/caddy
+systemctl restart caddy
 
 log "Instalando scripts operativos, unidades systemd y logrotate"
 for bin_script in backup-db-otorrinonet.sh run-security-scans.sh; do
@@ -163,7 +166,7 @@ cat <<SUMMARY
    [usuario ${APP_USER}] 3. Crear ${APP_DIR}/.env con los secretos (Stripe, JWT_SECRET,
                             ENCRYPTION_KEY, SMTP, ntfy, Turnstile...) + el DATABASE_URL de
                             ${CREDS_FILE}
-   [usuario ${APP_USER}] 4. cd ${APP_DIR} && npm install && npx prisma db push && npm run build
+   [usuario ${APP_USER}] 4. cd ${APP_DIR} && npm ci && npx prisma db push && npm run build
    [usuario ${APP_USER}] 5. pm2 start ecosystem.config.cjs && pm2 save
    [usuario ${APP_USER}] 6. pm2 startup   (imprime un comando — ese comando sí se corre como root)
    [root]                7. Instalar y levantar ntfy en 127.0.0.1:8080 (para ntfy.otorrinonet.com)

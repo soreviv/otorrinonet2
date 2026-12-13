@@ -53,8 +53,9 @@ Ver [`CLAUDE.md`](./CLAUDE.md) y [`README.md`](./README.md) para el stack comple
 - La configuración activa del servidor web y proxy inverso (Caddy) está en `/etc/caddy/Caddyfile` (referencia en repositorio: `deploy/Caddyfile` o `scripts/Caddyfile`).
 - Después de cambiar la configuración de Caddy:
   ```bash
-  caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
+  sudo -u caddy caddy validate --config /etc/caddy/Caddyfile && sudo systemctl restart caddy
   ```
+  Validar como usuario `caddy` (como root crea `access.log` con dueño root y Caddy falla con *permission denied*). Usar `restart`, no `reload`: el Caddyfile tiene `admin off`.
 - Después de un rebuild de producción con PM2:
   ```bash
   pm2 restart otorrinonet
@@ -69,7 +70,7 @@ Ver [`CLAUDE.md`](./CLAUDE.md) y [`README.md`](./README.md) para el stack comple
 2. Realizar cambios mínimos y específicos — evitar refactorizaciones de código no relacionadas con la tarea.
 3. Si se modifica el esquema de Prisma: ejecutar `npx prisma db push && npx prisma generate`.
 4. Si se modifica código de producción: el usuario realizará el rebuild y reinicio en PM2.
-5. Verificar con `caddy validate --config /etc/caddy/Caddyfile` antes de recargar Caddy.
+5. Verificar con `sudo -u caddy caddy validate --config /etc/caddy/Caddyfile` antes de reiniciar Caddy (`systemctl restart caddy`).
 
 ---
 

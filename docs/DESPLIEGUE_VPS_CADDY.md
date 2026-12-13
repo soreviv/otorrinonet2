@@ -98,17 +98,22 @@ cp .env.example .env   # Editar con los valores reales (Stripe, PostgreSQL, JWT_
 
 ### 2. Instalar dependencias, sincronizar BD y compilar
 ```bash
-npm install
-npx prisma db push && npx prisma generate
+npm ci
+npx prisma db push          # NO usar `prisma migrate deploy` (ver sección 6)
 npm run build
+chmod -R o+rX .next public  # Caddy (usuario caddy) sirve estos archivos desde disco
 ```
 
 ### 3. Iniciar el servicio con PM2
 ```bash
 pm2 start ecosystem.config.cjs
 pm2 save
-sudo pm2 startup
+pm2 startup systemd -u soreviv --hp /home/soreviv
 ```
+`pm2 startup` **no** hace el cambio: imprime un comando que empieza con `sudo env PATH=...`. Ese comando es el que se ejecuta. Crea el servicio de systemd `pm2-soreviv`, que al encender el servidor levanta PM2 y este restaura la app desde `~/.pm2/dump.pm2`.
+
+> [!NOTE]
+> PM2 y systemd no compiten: systemd arranca PM2 al boot; PM2 vigila y reinicia la app mientras el servidor está encendido. En el día a día solo se usa PM2 (`pm2 status`, `pm2 logs`, `pm2 restart otorrinonet`). Si cambia la lista de procesos, correr `pm2 save` de nuevo.
 
 ---
 
@@ -126,9 +131,9 @@ sudo chown -R caddy:caddy /var/log/caddy
 ```
 
 ### 3. Validar sintaxis del Caddyfile
-Antes de recargar o iniciar Caddy, comprueba siempre que la configuración sea 100% válida:
+Antes de reiniciar o iniciar Caddy, comprueba siempre que la configuración sea 100% válida. **Valida como usuario `caddy`, no como root** (ver sección 6.1):
 ```bash
-sudo caddy validate --config /etc/caddy/Caddyfile
+sudo -u caddy caddy validate --config /etc/caddy/Caddyfile
 ```
 *Debe responder:* `Valid configuration`.
 
@@ -138,10 +143,11 @@ sudo systemctl enable --now caddy
 sudo systemctl status caddy
 ```
 
-Para aplicar cambios futuros en la configuración sin desconectar usuarios:
+Para aplicar cambios futuros en la configuración:
 ```bash
-sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+sudo -u caddy caddy validate --config /etc/caddy/Caddyfile && sudo systemctl restart caddy
 ```
+Se usa `restart` (corte de 1–2 s) y **no** `reload`, porque el Caddyfile tiene `admin off` (ver sección 6.2).
 
 ---
 
@@ -186,3 +192,78 @@ sudo tail -f /var/log/caddy/access.log
 # Logs de la aplicación Next.js
 pm2 logs otorrinonet
 ```
+
+---
+
+## 6. Problemas Conocidos (aprendidos en el despliegue de diciembre 2026)
+
+### 6.1 `permission denied` en `/var/log/caddy/access.log`
+
+**Síntoma:** `caddy validate` dice `Valid configuration`, pero `systemctl reload/restart caddy` falla, y `systemctl status caddy` muestra:
+```text
+open /var/log/caddy/access.log: permission denied
+```
+**Causa:** se ejecutó `sudo caddy validate ...` (como root). Al validar, Caddy abre el archivo de log; si no existía, lo crea con dueño `root` y permisos `600`. Después el servicio, que corre como usuario `caddy`, no puede escribirlo.
+
+**Arreglo:**
+```bash
+sudo chown -R caddy:caddy /var/log/caddy
+sudo systemctl restart caddy
+```
+**Prevención:** validar siempre con `sudo -u caddy caddy validate --config /etc/caddy/Caddyfile`.
+
+Si falla la recarga, Caddy **sigue sirviendo con la configuración anterior**: el sitio no se cae.
+
+### 6.2 `systemctl reload caddy` falla con la configuración del repo
+
+El Caddyfile tiene `admin off` en las opciones globales: desactiva la API de administración (`localhost:2019`), lo que reduce la superficie de ataque. Pero `systemctl reload caddy` usa justamente esa API para cargar la configuración nueva en caliente. Por eso, una vez activo este Caddyfile, los cambios se aplican con:
+```bash
+sudo systemctl restart caddy
+```
+
+**Falso error en la primera carga:** al pasar de la configuración por defecto de Caddy (con API de admin) a este Caddyfile con `systemctl reload caddy`, systemd reporta `Job for caddy.service failed` **aunque la configuración nueva sí se aplicó**: Caddy carga la config, apaga su API de admin y el comando `caddy reload` pierde la conexión antes de recibir la respuesta. Además, `systemctl status caddy` puede seguir mostrando en `Status:` un error viejo. Para comprobar el estado real:
+```bash
+curl -sI https://otorrinonet.com | head -1            # debe dar HTTP/2 200
+ss -ltn | grep -E ':443|:2019'                       # 443 escuchando y 2019 ausente = config nueva activa
+```
+Un `sudo systemctl restart caddy` limpia el mensaje viejo de `Status:`.
+
+### 6.3 `prisma migrate deploy` falla en una base nueva
+
+**Síntoma:**
+```text
+Applying migration `20260105_add_logos_and_email`
+Error: P3018 ... relation "clinic_config" does not exist
+```
+**Causa:** `prisma/migrations/` no está al día con `schema.prisma`:
+- `20260105_add_logos_and_email` modifica `clinic_config`, que se crea en `20260501043442_esculapio_backend` (fecha posterior, se aplica después).
+- Faltan tablas que sí están en el schema: `cobros`, `orders`, `order_items`, `products`, `stripe_webhook_events`.
+
+**Qué hacer:** usar `npx prisma db push`, que es la convención del proyecto. Si un `migrate deploy` ya falló en una base **vacía**, borrar el registro fallido y aplicar el schema:
+```bash
+psql "$DATABASE_URL" -c 'DROP TABLE "_prisma_migrations";'
+npx prisma db push
+```
+> [!CAUTION]
+> `db push` no guarda historial. Si un cambio elimina o renombra una columna, Prisma avisa y se detiene; **respaldar la base antes** (`scripts/backup-db-otorrinonet.sh`) y solo entonces usar `--accept-data-loss`.
+
+Pendiente a futuro: generar una migración base desde el schema y marcarla aplicada con `prisma migrate resolve --applied` para volver a tener migraciones versionadas.
+
+### 6.4 Crear la base de datos (PostgreSQL 16+)
+
+Desde PostgreSQL 15 el rol ya no tiene `CREATE` en el esquema `public` por defecto; hay que otorgarlo conectado a la base:
+```bash
+sudo -u postgres psql <<'SQL'
+CREATE ROLE otorrinonet_app WITH LOGIN PASSWORD '<contraseña>';
+CREATE DATABASE otorrinonet;
+GRANT ALL PRIVILEGES ON DATABASE otorrinonet TO otorrinonet_app;
+\c otorrinonet
+GRANT ALL ON SCHEMA public TO otorrinonet_app;
+SQL
+```
+Generar la contraseña con `openssl rand -hex 24` (hex evita `/`, `+` y `=`, que rompen `DATABASE_URL` si no se codifican).
+
+### 6.5 Comandos con `sudo` desde Claude Code
+
+El shell de Claude Code no puede responder la contraseña de `sudo`, y `! comando` tampoco sirve para comandos que la piden. Flujo que funcionó: Claude escribe un script en `/home/soreviv/`, se revisa con `cat` y se ejecuta en **otra terminal** con `sudo bash /home/soreviv/<script>.sh` (ruta completa, sin `~`).
+

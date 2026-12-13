@@ -15,8 +15,16 @@
 #
 # Instalación en el servidor:
 #   sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
-#   sudo caddy validate --config /etc/caddy/Caddyfile
-#   sudo systemctl reload caddy
+#   sudo -u caddy caddy validate --config /etc/caddy/Caddyfile
+#   sudo systemctl restart caddy
+#
+# IMPORTANTE:
+#   - Validar SIEMPRE como usuario caddy. Si se valida como root, Caddy crea
+#     /var/log/caddy/access.log con dueño root y el servicio falla con
+#     "open /var/log/caddy/access.log: permission denied".
+#     Arreglo: sudo chown -R caddy:caddy /var/log/caddy
+#   - Usar restart, no reload: `admin off` desactiva la API de administración
+#     (puerto 2019) que `systemctl reload caddy` necesita.
 # ==============================================================================
 
 {

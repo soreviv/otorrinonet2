@@ -221,12 +221,12 @@ npm run build
 # 2. Iniciar proceso en PM2 (config declarativa en ecosystem.config.cjs en puerto 5000)
 pm2 start ecosystem.config.cjs
 pm2 save
-pm2 startup
+pm2 startup systemd -u $USER --hp $HOME   # imprime un comando sudo: ejecútalo
 
 # 3. Servidor Web y Proxy Inverso (Caddy con HTTPS automático y HTTP/3)
 sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
-sudo caddy validate --config /etc/caddy/Caddyfile
-sudo systemctl reload caddy
+sudo -u caddy caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl restart caddy   # no reload: el Caddyfile usa `admin off`
 ```
 
 **Actualización continua en VPS:**
@@ -235,7 +235,8 @@ git pull origin master
 npm run build
 pm2 restart otorrinonet
 # Si hubo cambios en deploy/Caddyfile:
-# sudo cp deploy/Caddyfile /etc/caddy/Caddyfile && sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+# sudo cp deploy/Caddyfile /etc/caddy/Caddyfile && sudo -u caddy caddy validate --config /etc/caddy/Caddyfile && sudo systemctl restart caddy
+# Si hubo cambios en prisma/schema.prisma (antes del build): npx prisma db push
 ```
 
 ---
