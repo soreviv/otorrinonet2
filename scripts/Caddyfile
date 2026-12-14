@@ -48,6 +48,44 @@ otorrinonet.com, www.otorrinonet.com {
 		-X-Powered-By
 	}
 
+	# --- Modo "sitio en construcción" -------------------------------------
+	# Activar:     touch /var/www/otorrinonet2/deploy/maintenance/ACTIVO
+	# Desactivar:  rm /var/www/otorrinonet2/deploy/maintenance/ACTIVO
+	# (efecto inmediato, sin reiniciar Caddy). Mientras está activo, todo el
+	# sitio responde 503 con deploy/maintenance/index.html, salvo estáticos y
+	# el webhook de Stripe. Para ver el sitio real: visitar /?preview=<token>
+	# (deja una cookie 30 días); /?preview=salir la borra.
+	# El token vive fuera del repo en /etc/caddy/preview-token.caddy (ver
+	# deploy/maintenance/README.md); si falta, Caddy no arranca.
+	import /etc/caddy/preview-token.caddy
+	@otn_set vars otn_ok query
+	handle @otn_set {
+		header Set-Cookie "otn_preview={query.preview}; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax"
+		redir * / 302
+	}
+	@otn_exit query preview=salir
+	handle @otn_exit {
+		header Set-Cookie "otn_preview=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax"
+		redir * / 302
+	}
+	@maintenance {
+		file {
+			root /var/www/otorrinonet2/deploy/maintenance
+			try_files /ACTIVO
+		}
+		not vars otn_ok cookie
+		not path /_next/static/* /assets/* /favicon.ico /api/stripe/webhook
+	}
+	handle @maintenance {
+		root * /var/www/otorrinonet2/deploy/maintenance
+		header Retry-After 3600
+		header Cache-Control "no-store"
+		rewrite * /index.html
+		file_server {
+			status 503
+		}
+	}
+
 	handle_path /_next/static/* {
 		root * /var/www/otorrinonet2/.next/static
 		header Cache-Control "public, max-age=31536000, immutable"

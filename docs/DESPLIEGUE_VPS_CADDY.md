@@ -195,6 +195,23 @@ pm2 logs otorrinonet
 
 ---
 
+## 5b. Modo "Sitio en construcción"
+
+Mientras el despliegue no esté terminado, Caddy puede mostrar una página estática (`deploy/maintenance/index.html`) en lugar de la aplicación. Responde **503 + `Retry-After`**, así Google no indexa la página provisional ni olvida el sitio.
+
+- **Activar:** `touch /var/www/otorrinonet2/deploy/maintenance/ACTIVO`
+- **Desactivar (abrir el sitio al público):** `rm /var/www/otorrinonet2/deploy/maintenance/ACTIVO`
+
+No hace falta `sudo` ni reiniciar Caddy: revisa el archivo en cada petición. `ACTIVO` está en `.gitignore`.
+
+**Qué sigue funcionando con el modo activo:** `/_next/static/*`, `/assets/*`, `/favicon.ico` y `/api/stripe/webhook`. Todo lo demás (incluido `/staff`) muestra la página.
+
+**Ver el sitio real (doctor y personal):** abrir `https://otorrinonet.com/?preview=<token>` una vez; deja una cookie por 30 días en ese navegador. `/?preview=salir` la borra. El token se generó al instalar y está en `/home/soreviv/token-vista-previa.txt`; las reglas con el token viven fuera del repo en `/etc/caddy/preview-token.caddy` (root:caddy, 640). Si ese archivo falta, Caddy **no arranca** (falla cerrado), así que en un VPS nuevo hay que crearlo antes; ver `deploy/maintenance/README.md`.
+
+Para cambiar el token: borrar `/etc/caddy/preview-token.caddy`, volver a correr `sudo bash /home/soreviv/mantenimiento.sh` y entrar con el enlace nuevo.
+
+---
+
 ## 6. Problemas Conocidos (aprendidos en el despliegue de diciembre 2026)
 
 ### 6.1 `permission denied` en `/var/log/caddy/access.log`

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Sitio en construcción · Dr. Alejandro Viveros Domínguez</title>
+  <link rel="icon" href="/favicon.ico">
+  <style>
+    :root {
+      --ear: #b6c24f;
+      --nose: #216e95;
+      --throat: #f28522;
+      --ink: #0f172a;
+      --muted: #475569;
+      --bg: #f8fafc;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      line-height: 1.55;
+    }
+    main {
+      max-width: 560px;
+      width: 100%;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, .08), 0 12px 32px rgba(15, 23, 42, .06);
+      overflow: hidden;
+      text-align: center;
+    }
+    .bar { display: flex; height: 6px; }
+    .bar span { flex: 1; }
+    .content { padding: 40px 32px 36px; }
+    img.logo { width: 180px; max-width: 70%; height: auto; margin-bottom: 24px; }
+    h1 { font-size: 1.6rem; margin: 0 0 12px; color: var(--nose); }
+    p { margin: 0 0 16px; color: var(--muted); }
+    .doctor { font-weight: 600; color: var(--ink); margin-bottom: 4px; }
+    .specialty { font-size: .95rem; margin-bottom: 24px; }
+    footer { font-size: .8rem; color: #94a3b8; margin-top: 28px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="bar" aria-hidden="true">
+      <span style="background:var(--ear)"></span>
+      <span style="background:var(--nose)"></span>
+      <span style="background:var(--throat)"></span>
+    </div>
+    <div class="content">
+      <img class="logo" src="/assets/logo-otorrinonet.svg" alt="OtorrinoNet">
+      <h1>Sitio en construcción</h1>
+      <p>Estamos preparando nuestro nuevo sitio para brindarle una mejor atención. Muy pronto podrá consultar nuestros servicios y agendar su cita en línea.</p>
+      <p class="doctor">Dr. Alejandro Viveros Domínguez</p>
+      <p class="specialty">Otorrinolaringología y Cirugía de Cabeza y Cuello · Ciudad de México</p>
+      <p>Gracias por su paciencia.</p>
+      <footer>&copy; OtorrinoNet</footer>
+    </div>
+  </main>
+</body>
+</html>

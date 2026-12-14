@@ -65,3 +65,4 @@ sgsi/
 *.dump.gz
 *.dump.gz.gpg
 
+/deploy/maintenance/ACTIVO
