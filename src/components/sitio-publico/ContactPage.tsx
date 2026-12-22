@@ -100,7 +100,7 @@ export function ContactPage({ contactInfo, onSubmitContactForm }: ContactPagePro
           <p className="text-[11px] font-bold text-sky-600 dark:text-sky-400 uppercase tracking-widest mb-2">Estamos para ayudarte</p>
           <h1 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white leading-tight">Contáctanos</h1>
           <p className="text-slate-500 dark:text-slate-400 mt-2 text-sm max-w-lg">
-            Envíanos un mensaje o contáctanos directamente por teléfono o WhatsApp. Respondemos a la brevedad.
+            Envíanos un mensaje o contáctanos directamente por WhatsApp. Respondemos a la brevedad.
           </p>
         </div>
       </div>

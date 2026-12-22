@@ -131,7 +131,7 @@ La suite cuenta con **113 tests en verde** distribuidos en 9 suites:
 
 | Ítem | Estado | Bloqueador / Condición |
 |---|---|---|
-| Botón WhatsApp / `tel:` en header (FIX-09) | ✅ Completado | — |
+| Botón y enlace de WhatsApp en header (FIX-09) | ✅ Completado | — |
 | NOM-024 Track 4 — SGSI (GIIS-A004) | 🔄 En documentación | Cumplimiento del periodo de madurez de 6 meses |
 | Exportación FHIR (individual y bulk) | ⏳ Planificado | Definición formal del sistema receptor externo |
 | Telemedicina (Daily.co) | ⏳ Largo plazo | Análisis de requerimientos clínicos |

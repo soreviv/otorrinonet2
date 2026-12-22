@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
-import { Calendar, Menu, Phone, X } from 'lucide-react'
+import { Calendar, Menu, MessageCircle, X } from 'lucide-react'
 import { contactInfo } from '@/lib/sitio-publico-data'
 
 const NAV_LINKS = [
@@ -57,14 +57,16 @@ export function PublicHeader() {
                 {label}
               </Link>
             ))}
-            {contactInfo.phone && (
+            {contactInfo.whatsapp && (
               <a
-                href={`tel:${contactInfo.phone.replace(/\s/g, '')}`}
-                aria-label={`Llamar al consultorio: ${contactInfo.phone}`}
+                href={`https://wa.me/${contactInfo.whatsapp.replace(/\D/g, '')}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Enviar WhatsApp al consultorio: ${contactInfo.whatsapp}`}
                 className="flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-sky-600 dark:text-slate-400 dark:hover:text-sky-400 transition-colors"
               >
-                <Phone className="w-4 h-4" aria-hidden="true" />
-                <span className="hidden lg:inline whitespace-nowrap">{contactInfo.phone}</span>
+                <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                <span className="hidden lg:inline whitespace-nowrap">{contactInfo.whatsapp}</span>
               </a>
             )}
             <Link
@@ -104,13 +106,15 @@ export function PublicHeader() {
               {label}
             </Link>
           ))}
-          {contactInfo.phone && (
+          {contactInfo.whatsapp && (
             <a
-              href={`tel:${contactInfo.phone.replace(/\s/g, '')}`}
+              href={`https://wa.me/${contactInfo.whatsapp.replace(/\D/g, '')}`}
+              target="_blank"
+              rel="noopener noreferrer"
               className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300 font-medium py-2.5"
             >
-              <Phone className="w-4 h-4" aria-hidden="true" />
-              Llamar: {contactInfo.phone}
+              <MessageCircle className="w-4 h-4" aria-hidden="true" />
+              WhatsApp: {contactInfo.whatsapp}
             </a>
           )}
           <Link

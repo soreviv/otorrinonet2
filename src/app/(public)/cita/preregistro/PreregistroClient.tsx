@@ -71,7 +71,7 @@ function AvisoPrivacidad() {
         </a>
         . Consulte el aviso completo en{' '}
         <a href="/privacidad" target="_blank" className="text-sky-600 underline">
-          otorrinonet.mx/privacidad
+          otorrinonet.com/privacidad
         </a>
         .
       </p>

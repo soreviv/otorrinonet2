@@ -4,7 +4,7 @@ import { contactInfo } from '@/lib/sitio-publico-data'
 
 export const metadata: Metadata = {
   title: 'Contacto · Consultorio Dr. Alejandro Viveros Domínguez',
-  description: 'Escríbenos o llama al consultorio del Dr. Viveros Domínguez en Lindavista, CDMX. Respuesta en menos de 24 horas.',
+  description: 'Escríbenos o manda un WhatsApp al consultorio del Dr. Viveros Domínguez en Lindavista, CDMX. Respuesta en menos de 24 horas.',
   alternates: { canonical: '/contacto' },
 }
 

@@ -159,7 +159,8 @@ export const contactInfo: ContactInfo = {
     postalCode: '07300',
     country: 'México',
   },
-  phone: '+52 56 6664 0559',
+  // Vacío a propósito: el consultorio no recibe llamadas, solo WhatsApp
+  phone: '',
   whatsapp: '+52 56 6664 0559',
   email: 'contacto@otorrinonet.com',
   schedule: [

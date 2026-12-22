@@ -91,7 +91,7 @@ function emailLayout(content: string, cfg: ClinicConfig, opts: EmailLayoutOption
   <tr><td style="background:#1e293b;padding:20px 28px;text-align:center;">
     <p style="margin:0;font-size:11px;color:#94a3b8;line-height:1.8;">
       ${esc(cfg.doctorName)}${cfg.doctorLicense ? ` &nbsp;·&nbsp; Céd. Prof. ${esc(cfg.doctorLicense)}` : ''}<br>
-      ${addr}${phone ? ` &nbsp;·&nbsp; Tel. ${phone}` : ''}<br>
+      ${addr}${phone ? ` &nbsp;·&nbsp; WhatsApp ${phone}` : ''}<br>
       <a href="${url}" style="color:#7dd3fc;text-decoration:none;">${url.replace(/^https?:\/\//, '')}</a>
       &nbsp;·&nbsp; <a href="${url}/privacidad" style="color:#7dd3fc;text-decoration:none;">Aviso de privacidad</a>
     </p>
@@ -291,7 +291,7 @@ export async function sendAppointmentConfirmationToPatient(
       <li style="font-size:13px;color:#475569;">✓ &nbsp;Lista de medicamentos actuales</li>
     </ul>
     ${emailDivider()}
-    ${emailNote(`¿Necesitas cancelar o cambiar tu cita?${cfg.clinicPhone ? ` Llámanos al <b style="color:#334155">${esc(cfg.clinicPhone)}</b> con al menos 2 horas de anticipación o` : ''} hazlo desde <a href="${appUrl()}" style="color:#0284c7;">otorrinonet.mx</a>.`)}
+    ${emailNote(`¿Necesitas cancelar o cambiar tu cita?${cfg.clinicPhone ? ` Escríbenos por WhatsApp al <b style="color:#334155">${esc(cfg.clinicPhone)}</b> con al menos 2 horas de anticipación o` : ''} hazlo desde <a href="${appUrl()}" style="color:#0284c7;">otorrinonet.com</a>.`)}
   `
 
   await getTransport().sendMail({
@@ -362,7 +362,7 @@ export async function sendAppointmentCancellation(
     ${emailLead('Puedes agendar una nueva cita de inmediato — tu historial clínico se conserva.')}
     <p style="margin:0 0 20px;">${ctaButton('Reagendar cita', `${appUrl()}/agendar`)}</p>
     ${emailDivider()}
-    ${emailNote(`Si tienes dudas o necesitas atención urgente${cfg.clinicPhone ? ` llámanos al <b style="color:#334155">${esc(cfg.clinicPhone)}</b>` : ''}. Lamentamos los inconvenientes causados.`)}
+    ${emailNote(`Si tienes dudas o necesitas atención urgente${cfg.clinicPhone ? ` escríbenos por WhatsApp al <b style="color:#334155">${esc(cfg.clinicPhone)}</b>` : ''}. Lamentamos los inconvenientes causados.`)}
   `
 
   await getTransport().sendMail({
@@ -568,7 +568,7 @@ export async function sendReminderEmail(data: ReminderEmailData, cfg: ClinicConf
       <li style="font-size:13px;color:#475569;">✓ &nbsp;Si presentas fiebre o síntomas graves, notifícanos antes</li>
     </ul>
     ${emailDivider()}
-    ${emailNote(`Para cancelar sin penalización notifícanos con al menos 2 horas de anticipación${cfg.clinicPhone ? ` al <b style="color:#334155">${esc(cfg.clinicPhone)}</b>` : ''} o desde <a href="${appUrl()}" style="color:#0284c7;">otorrinonet.mx</a>.`)}
+    ${emailNote(`Para cancelar sin penalización notifícanos con al menos 2 horas de anticipación${cfg.clinicPhone ? ` por WhatsApp al <b style="color:#334155">${esc(cfg.clinicPhone)}</b>` : ''} o desde <a href="${appUrl()}" style="color:#0284c7;">otorrinonet.com</a>.`)}
   `
 
   await getTransport().sendMail({

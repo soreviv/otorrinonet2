@@ -9,6 +9,7 @@ import { StepPatientData } from './steps/StepPatientData'
 import { StepConfirmation } from './steps/StepConfirmation'
 import { PublicHeader } from '@/components/sitio-publico/PublicHeader'
 import { PublicFooter } from '@/components/sitio-publico/PublicFooter'
+import { contactInfo } from '@/lib/sitio-publico-data'
 import { PatientFormSchema, type PatientFormData } from '@/lib/schemas/appointment'
 import type { AppointmentBookingProps, BookingFormData } from '@/lib/agenda-types'
 import { submitAppointmentRequest } from '@/app/actions/appointments'
@@ -279,8 +280,15 @@ export function AppointmentBookingForm({ onSubmit }: AppointmentBookingProps) {
         </div>
 
         <p className="text-center text-xs text-slate-400 dark:text-slate-600 mt-4">
-          ¿Tiene preguntas? Llámenos al{' '}
-          <span className="font-mono text-slate-500 dark:text-slate-500">81 8XXX XXXX</span>
+          ¿Tiene preguntas? Escríbanos por WhatsApp al{' '}
+          <a
+            href={`https://wa.me/${contactInfo.whatsapp.replace(/\D/g, '')}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-mono text-sky-600 hover:underline dark:text-sky-400"
+          >
+            {contactInfo.whatsapp}
+          </a>
         </p>
       </div>
     </div>

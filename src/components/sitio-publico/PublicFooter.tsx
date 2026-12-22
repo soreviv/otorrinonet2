@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import Image from 'next/image'
-import { MapPin, Mail, Phone, X } from 'lucide-react'
+import { MapPin, Mail, MessageCircle, X } from 'lucide-react'
 import { contactInfo } from '@/lib/sitio-publico-data'
 
 const SOCIAL_LINKS = [
@@ -139,13 +139,15 @@ export function PublicFooter() {
               <Mail className="w-3 h-3 flex-shrink-0" />
               Contacto
             </p>
-            {contactInfo.phone && (
+            {contactInfo.whatsapp && (
               <a
-                href={`tel:${contactInfo.phone}`}
+                href={`https://wa.me/${contactInfo.whatsapp.replace(/\D/g, '')}`}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="text-xs text-slate-400 hover:text-sky-400 transition-colors flex items-center gap-1.5"
               >
-                <Phone className="w-3 h-3 flex-shrink-0" />
-                {contactInfo.phone}
+                <MessageCircle className="w-3 h-3 flex-shrink-0" />
+                WhatsApp: {contactInfo.whatsapp}
               </a>
             )}
             <a
