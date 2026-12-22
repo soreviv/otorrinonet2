@@ -32,6 +32,26 @@
 }
 
 otorrinonet.com, www.otorrinonet.com {
+	# Registro de visitas: lo lee fail2ban (jail caddy-status). Se ocultan los
+	# parámetros (tokens de citas, contraseñas, vista previa), los id de receta y
+	# las cabeceras. ntfy queda fuera a propósito: un celular con la contraseña
+	# mal guardada no debe terminar bloqueado.
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 50mb
+			roll_keep 10
+			roll_keep_for 90d
+		}
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "(/verificar/receta/|\?).*$" "${1}[oculto]"
+				request>headers delete
+				resp_headers delete
+			}
+		}
+	}
+
 	encode zstd gzip
 
 	request_body {

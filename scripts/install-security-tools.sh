@@ -67,6 +67,7 @@ if command -v caddy >/dev/null 2>&1 || [[ -d /var/log/caddy ]]; then
 [Definition]
 failregex = ^\{.*"(?:client_ip|remote_ip)":"<HOST>(?::\d+)?".*"status":(?:401|403|404)\b.*\}$
 ignoreregex =
+datepattern = "ts":{EPOCH}
 EOF
 
   cat >> /etc/fail2ban/jail.local <<'EOF'

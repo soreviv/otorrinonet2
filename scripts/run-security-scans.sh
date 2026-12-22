@@ -38,6 +38,28 @@ enviar_alerta() {
     || log "AVISO: no se pudo publicar la alerta en ntfy"
 }
 
+# Ubuntu 26.04 trae date, echo, env, etc. en rust-coreutils (un solo binario
+# compartido) y chkrootkit los marca como INFECTED por textos que contiene.
+# Solo se descarta si el programa pertenece a ese paquete y el paquete está
+# intacto según dpkg; si alguien lo modificó, el hallazgo se reporta.
+es_coreutils_intacto() {
+  local ruta cambios
+  ruta="$(readlink -f "$(type -P "$1")")" || return 1
+  [[ "$(dpkg -S "$ruta" 2>/dev/null)" == "rust-coreutils: ${ruta}" ]] || return 1
+  cambios="$(dpkg --verify rust-coreutils 2>&1)" || return 1
+  [[ -z "$cambios" ]]
+}
+
+descartar_falsos_positivos() {
+  local linea patron="^Checking \`(basename|date|dirname|echo|env)'\.\.\. +INFECTED$"
+  while IFS= read -r linea; do
+    if [[ "$linea" =~ $patron ]] && es_coreutils_intacto "${BASH_REMATCH[1]}"; then
+      continue
+    fi
+    printf '%s\n' "$linea"
+  done
+}
+
 HALLAZGOS=""
 
 log "Iniciando rkhunter"
@@ -66,7 +88,7 @@ echo "$CHKROOTKIT_OUT" >>"$LOG"
 # dispare siempre. También se filtra el bindshell del puerto 465, falso
 # positivo conocido de chkrootkit en servidores de correo (este VPS corre
 # Postfix/Dovecot).
-CHKROOTKIT_HALLAZGOS=$(echo "$CHKROOTKIT_OUT" | grep -vi "not infected" | grep -v "infected ports: 465" | grep -i "infected" || true)
+CHKROOTKIT_HALLAZGOS=$(echo "$CHKROOTKIT_OUT" | grep -vi "not infected" | grep -v "infected ports: 465" | grep -i "infected" | descartar_falsos_positivos || true)
 if [[ -n "$CHKROOTKIT_HALLAZGOS" ]]; then
   HALLAZGOS+=$'\n'"chkrootkit reportó posible infección — revisar ${LOG} en $(hostname)."
 elif [[ "$CHKROOTKIT_RC" -ne 0 ]]; then
