@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getStripe } from '@/lib/stripe'
 import { prisma } from '@/lib/prisma'
-import { sendOrderTicket } from '@/lib/mailer'
+import { sendOrderTicket, sendOrderNotificationToClinic } from '@/lib/mailer'
 import { sendStaffPush } from '@/lib/ntfy'
 import { getClinicConfigFromDB } from '@/lib/clinic-config'
 import type Stripe from 'stripe'
@@ -85,6 +85,21 @@ async function handleEvent(event: Stripe.Event) {
         tags: ['shopping_cart'],
         click: `${process.env.NEXT_PUBLIC_APP_URL ?? ''}/staff/tienda/pedidos`,
       })
+
+      getClinicConfigFromDB()
+        .then(cfg => sendOrderNotificationToClinic({
+          order: {
+            id: order.id,
+            compradorNombre: order.compradorNombre,
+            compradorEmail: order.compradorEmail,
+            compradorTelefono: order.compradorTelefono,
+            shippingChoice: order.shippingChoice === 'pickup' ? 'pickup' : 'domicilio',
+            total: order.total,
+          },
+          items: order.items.map(i => ({ nombreSnapshot: i.nombreSnapshot, cantidad: i.cantidad })),
+          cfg,
+        }))
+        .catch(err => console.error('[stripe-webhook] email aviso consultorio error', err))
 
       // Email de ticket (fuera de la transacción)
       if (!order.ticketEnviadoAt) {

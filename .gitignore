@@ -66,3 +66,6 @@ sgsi/
 *.dump.gz.gpg
 
 /deploy/maintenance/ACTIVO
+
+# Log de tareas programadas (scripts/cron-otorrinonet.sh)
+/logs/

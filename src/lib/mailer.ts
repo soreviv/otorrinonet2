@@ -335,6 +335,68 @@ export async function sendAppointmentCancellation(
   })
 }
 
+// ─── Aviso al consultorio: el paciente canceló o reagendó desde su enlace ─────
+
+export interface AppointmentChangeClinicData {
+  kind: 'cancelada' | 'reagendada'
+  patientName: string
+  patientEmail?: string | null
+  /** Fecha/hora original (yyyy-MM-dd / HH:mm, CDMX) */
+  fecha: string
+  hora: string
+  /** Solo para kind === 'reagendada' */
+  nuevaFecha?: string
+  nuevaHora?: string
+}
+
+export async function sendAppointmentChangeToClinic(
+  data: AppointmentChangeClinicData,
+  cfg: ClinicConfig,
+): Promise<void> {
+  if (process.env.NODE_ENV === 'test') return
+
+  const notifEmail = clinicEmail()
+  if (!notifEmail) return
+
+  const row = (label: string, value: string) =>
+    `<tr><td style="padding:8px 12px;background:#f0f9ff;border:1px solid #e5e7eb;font-weight:600;width:40%">${label}</td><td style="padding:8px 12px;border:1px solid #e5e7eb">${value}</td></tr>`
+
+  const fechaOriginal = `${formatDate(data.fecha)} · ${data.hora} hrs`
+  const fechaNueva = data.nuevaFecha && data.nuevaHora
+    ? `${formatDate(data.nuevaFecha)} · ${data.nuevaHora} hrs`
+    : null
+
+  const esCancelacion = data.kind === 'cancelada'
+  const intro = esCancelacion
+    ? 'Un paciente canceló su cita desde el enlace de su correo. El horario quedó libre.'
+    : 'Un paciente reagendó su cita desde el enlace de su correo. La cita quedó como pendiente de confirmar.'
+
+  const content = `
+    <p>${intro}</p>
+    <table style="border-collapse:collapse;width:100%;margin:16px 0">
+      ${row('Paciente', esc(data.patientName))}
+      ${data.patientEmail ? row('Email', esc(data.patientEmail)) : ''}
+      ${row(esCancelacion ? 'Cita cancelada' : 'Fecha anterior', esc(fechaOriginal))}
+      ${fechaNueva ? row('Nueva fecha', esc(fechaNueva)) : ''}
+    </table>
+    <p style="color:#6b7280;font-size:0.875em">Revise su agenda en el sistema EHR.</p>
+  `
+
+  const subject = esCancelacion
+    ? `Cita cancelada por el paciente — ${data.patientName} (${formatDate(data.fecha)})`
+    : `Cita reagendada por el paciente — ${data.patientName} → ${fechaNueva}`
+
+  await getTransport().sendMail({
+    from: sender(cfg),
+    to: `"${cfg.clinicName}" <${notifEmail}>`,
+    subject,
+    html: emailLayout(content, cfg),
+    text: esCancelacion
+      ? `${data.patientName} canceló su cita del ${fechaOriginal}.`
+      : `${data.patientName} reagendó su cita del ${fechaOriginal} al ${fechaNueva}.`,
+  })
+}
+
 export async function sendAppointmentReschedule(
   data: AppointmentEmailData,
   cfg: ClinicConfig,
@@ -616,6 +678,60 @@ export async function sendOrderTicket(params: {
     subject: `Confirmación de pedido #${params.order.id.slice(-8).toUpperCase()} — ${params.cfg.clinicName}`,
     html: emailLayout(content, params.cfg),
     text: `Hola ${params.order.compradorNombre}, gracias por tu compra. Pedido #${params.order.id.slice(-8).toUpperCase()}, Total: ${formatCurrency(params.order.total)}`,
+  })
+}
+
+// ─── Aviso al consultorio: nuevo pedido pagado ────────────────────────────────
+
+export async function sendOrderNotificationToClinic(params: {
+  order: {
+    id: string
+    compradorNombre: string
+    compradorEmail: string
+    compradorTelefono?: string | null
+    shippingChoice: 'pickup' | 'domicilio'
+    total: number         // centavos
+  }
+  items: { nombreSnapshot: string; cantidad: number }[]
+  cfg: ClinicConfig
+}): Promise<void> {
+  if (process.env.NODE_ENV === 'test') return
+
+  const notifEmail = clinicEmail()
+  if (!notifEmail) return
+
+  const { order, items, cfg } = params
+  const folio = order.id.slice(-8).toUpperCase()
+  const total = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(order.total / 100)
+  const entrega = order.shippingChoice === 'pickup' ? 'Recoger en consultorio' : 'Envío a domicilio'
+
+  const row = (label: string, value: string) =>
+    `<tr><td style="padding:8px 12px;background:#f0f9ff;border:1px solid #e5e7eb;font-weight:600;width:40%">${label}</td><td style="padding:8px 12px;border:1px solid #e5e7eb">${value}</td></tr>`
+
+  const content = `
+    <p>Se recibió el pago de un pedido en la tienda en línea.</p>
+    <table style="border-collapse:collapse;width:100%;margin:16px 0">
+      ${row('Pedido', `#${folio}`)}
+      ${row('Comprador', esc(order.compradorNombre))}
+      ${row('Email', esc(order.compradorEmail))}
+      ${order.compradorTelefono ? row('Teléfono', esc(order.compradorTelefono)) : ''}
+      ${row('Entrega', entrega)}
+      ${row('Total', total)}
+    </table>
+    <ul style="margin:0 0 16px;padding-left:20px">
+      ${items.map(i => `<li>${i.cantidad} × ${esc(i.nombreSnapshot)}</li>`).join('')}
+    </ul>
+    <p style="color:#6b7280;font-size:0.875em">Revise el pedido en el panel: ${appUrl()}/staff/tienda/pedidos</p>
+  `
+
+  await getTransport().sendMail({
+    from: sender(cfg),
+    to: `"${cfg.clinicName}" <${notifEmail}>`,
+    replyTo: `"${order.compradorNombre}" <${order.compradorEmail}>`,
+    subject: `Nuevo pedido pagado #${folio} — ${order.compradorNombre} (${total})`,
+    html: emailLayout(content, cfg),
+    text: `Nuevo pedido pagado #${folio}: ${order.compradorNombre}, ${total}, ${entrega}.\n` +
+      items.map(i => `- ${i.cantidad} x ${i.nombreSnapshot}`).join('\n'),
   })
 }
 

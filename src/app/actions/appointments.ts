@@ -14,6 +14,7 @@ import {
   sendAppointmentNotificationToDoctor,
   sendAppointmentReschedule,
   sendAppointmentCancellation,
+  sendAppointmentChangeToClinic,
   type AppointmentEmailData,
 } from '@/lib/mailer'
 import { sendStaffPush } from '@/lib/ntfy'
@@ -170,6 +171,13 @@ export async function cancelAppointmentByToken(
     ).catch(err => console.error('[mailer] Error enviando email de cancelación:', err))
   }
 
+  notifyClinicOfPatientChange({
+    kind: 'cancelada',
+    patientName: appointment.patientName,
+    patientEmail: appointment.patientEmail,
+    scheduledAt: appointment.scheduledAt,
+  })
+
   return { ok: true }
 }
 
@@ -234,10 +242,69 @@ export async function rescheduleAppointmentByToken(
     )
   }
 
+  notifyClinicOfPatientChange({
+    kind: 'reagendada',
+    patientName: appointment.patientName,
+    patientEmail: appointment.patientEmail,
+    scheduledAt: appointment.scheduledAt,
+    nuevaFecha: newDate,
+    nuevaHora: newTime,
+  })
+
   return { ok: true }
 }
 
 // ─── Helpers internos ─────────────────────────────────────────────────────────
+
+/**
+ * Avisa al consultorio (correo + push ntfy) que el paciente canceló o reagendó desde
+ * su enlace. Fire-and-forget: nunca lanza, para no revertir una acción ya guardada.
+ */
+function notifyClinicOfPatientChange(data: {
+  kind: 'cancelada' | 'reagendada'
+  patientName: string | null
+  patientEmail: string | null
+  scheduledAt: Date
+  nuevaFecha?: string
+  nuevaHora?: string
+}): void {
+  try {
+    const fecha  = formatInTimeZone(data.scheduledAt, CDMX, 'yyyy-MM-dd')
+    const hora   = formatInTimeZone(data.scheduledAt, CDMX, 'HH:mm')
+    const nombre = data.patientName ?? 'Paciente'
+
+    getClinicConfigFromDB()
+      .then(cfg => sendAppointmentChangeToClinic(
+        {
+          kind: data.kind,
+          patientName: nombre,
+          patientEmail: data.patientEmail,
+          fecha,
+          hora,
+          nuevaFecha: data.nuevaFecha,
+          nuevaHora: data.nuevaHora,
+        },
+        cfg,
+      ))
+      .catch(err => console.error(`[mailer] Error enviando aviso de cita ${data.kind} al consultorio:`, err))
+
+    sendStaffPush(data.kind === 'cancelada'
+      ? {
+          title: 'Cita cancelada por el paciente',
+          message: `${nombre} — ${fecha} ${hora}`,
+          tags: ['x'],
+          click: `${process.env.NEXT_PUBLIC_APP_URL ?? ''}/staff/agenda`,
+        }
+      : {
+          title: 'Cita reagendada por el paciente',
+          message: `${nombre} — de ${fecha} ${hora} a ${data.nuevaFecha} ${data.nuevaHora}`,
+          tags: ['calendar'],
+          click: `${process.env.NEXT_PUBLIC_APP_URL ?? ''}/staff/agenda`,
+        })
+  } catch (err) {
+    console.error(`[notify] Error preparando aviso de cita ${data.kind}:`, err)
+  }
+}
 
 // parseHispanicFullName y formatExpedienteNumber se importan desde @/lib/patient-utils
 

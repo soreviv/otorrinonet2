@@ -26,13 +26,16 @@ export async function sendStaffPush(options: StaffPushOptions): Promise<void> {
   }
 
   try {
-    const res = await fetch(`${baseUrl}/${topic}`, {
+    // Publicación JSON: ntfy solo interpreta el cuerpo como JSON si se envía a la raíz
+    // del servidor con el campo `topic`; en `/<topic>` lo publicaría como texto crudo.
+    const res = await fetch(baseUrl.replace(/\/+$/, ''), {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
+        topic,
         title: options.title,
         message: options.message,
         priority: options.priority ?? 3,

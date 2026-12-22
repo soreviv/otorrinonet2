@@ -6,6 +6,8 @@ import {
 } from '@/app/actions/appointments'
 import { verifyTurnstileToken } from '@/lib/turnstile'
 import * as configuracion from '@/app/actions/configuracion'
+import { sendAppointmentChangeToClinic } from '@/lib/mailer'
+import { sendStaffPush } from '@/lib/ntfy'
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
@@ -26,6 +28,12 @@ vi.mock('@/lib/mailer', () => ({
   sendAppointmentConfirmationToPatient: vi.fn().mockResolvedValue(undefined),
   sendAppointmentNotificationToDoctor: vi.fn().mockResolvedValue(undefined),
   sendAppointmentReschedule: vi.fn().mockResolvedValue(undefined),
+  sendAppointmentCancellation: vi.fn().mockResolvedValue(undefined),
+  sendAppointmentChangeToClinic: vi.fn().mockResolvedValue(undefined),
+}))
+
+vi.mock('@/lib/ntfy', () => ({
+  sendStaffPush: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('@/app/actions/configuracion', () => ({
@@ -227,12 +235,34 @@ describe('cancelAppointmentByToken', () => {
       id: 'appt-1',
       status: 'pendiente',
       actionToken: 'token-valido',
+      scheduledAt: new Date('2027-01-15T17:00:00Z'),
     })
 
     const result = await cancelAppointmentByToken('token-valido')
     expect(result.ok).toBe(true)
     expect(mockPrisma.appointment.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { status: 'cancelada' } }),
+    )
+  })
+
+  it('avisa al consultorio (correo y push) cuando el paciente cancela', async () => {
+    mockPrisma.appointment.findUnique.mockResolvedValue({
+      id: 'appt-1',
+      status: 'pendiente',
+      actionToken: 'token-valido',
+      patientName: 'Ana García',
+      patientEmail: 'ana@example.com',
+      scheduledAt: new Date('2027-01-15T17:00:00Z'), // 11:00 CDMX
+    })
+
+    await cancelAppointmentByToken('token-valido')
+    await vi.waitFor(() => expect(vi.mocked(sendAppointmentChangeToClinic)).toHaveBeenCalledOnce())
+    expect(vi.mocked(sendAppointmentChangeToClinic)).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'cancelada', patientName: 'Ana García', fecha: '2027-01-15', hora: '11:00' }),
+      expect.anything(),
+    )
+    expect(vi.mocked(sendStaffPush)).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Cita cancelada por el paciente' }),
     )
   })
 
@@ -315,5 +345,30 @@ describe('rescheduleAppointmentByToken', () => {
     const result = await rescheduleAppointmentByToken('token', futureDateStr(14), '11:00')
     expect(result.ok).toBe(true)
     expect(mockPrisma.appointment.update).toHaveBeenCalledOnce()
+  })
+
+  it('avisa al consultorio (correo y push) cuando el paciente reagenda', async () => {
+    mockPrisma.appointment.findUnique.mockResolvedValue({
+      id: 'appt-1',
+      status: 'pendiente',
+      actionToken: 'token',
+      patientEmail: 'ana@example.com',
+      patientName: 'Ana García',
+      appointmentType: 'primera_vez',
+      scheduledAt: new Date('2027-01-15T17:00:00Z'), // 11:00 CDMX
+    })
+
+    const nueva = futureDateStr(14)
+    await rescheduleAppointmentByToken('token', nueva, '12:00')
+    await vi.waitFor(() => expect(vi.mocked(sendAppointmentChangeToClinic)).toHaveBeenCalledOnce())
+    expect(vi.mocked(sendAppointmentChangeToClinic)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'reagendada', fecha: '2027-01-15', hora: '11:00', nuevaFecha: nueva, nuevaHora: '12:00',
+      }),
+      expect.anything(),
+    )
+    expect(vi.mocked(sendStaffPush)).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Cita reagendada por el paciente' }),
+    )
   })
 })

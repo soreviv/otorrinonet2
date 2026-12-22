@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { POST } from '@/app/api/stripe/webhook/route'
-import { sendOrderTicket } from '@/lib/mailer'
+import { sendOrderTicket, sendOrderNotificationToClinic } from '@/lib/mailer'
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
@@ -11,6 +11,11 @@ vi.mock('@/lib/clinic-config', () => ({
 
 vi.mock('@/lib/mailer', () => ({
   sendOrderTicket: vi.fn().mockResolvedValue(undefined),
+  sendOrderNotificationToClinic: vi.fn().mockResolvedValue(undefined),
+}))
+
+vi.mock('@/lib/ntfy', () => ({
+  sendStaffPush: vi.fn().mockResolvedValue(undefined),
 }))
 
 const mockConstructEvent = vi.hoisted(() => vi.fn())
@@ -210,6 +215,15 @@ describe('POST /api/stripe/webhook', () => {
 
     await POST(makeRequest(JSON.stringify(pi)))
     expect(vi.mocked(sendOrderTicket)).toHaveBeenCalledOnce()
+  })
+
+  it('avisa al consultorio por correo cuando se paga un pedido', async () => {
+    const pi = { metadata: { orderId: 'order-1' }, latest_charge: 'ch_001' }
+    mockConstructEvent.mockReturnValue(makeEvent('payment_intent.succeeded', pi))
+    mockPrisma.order.findUnique.mockResolvedValue({ ...baseOrder, ticketEnviadoAt: new Date() })
+
+    await POST(makeRequest(JSON.stringify(pi)))
+    await vi.waitFor(() => expect(vi.mocked(sendOrderNotificationToClinic)).toHaveBeenCalledOnce())
   })
 
   it('no reenvía email si ticketEnviadoAt ya tiene valor', async () => {
