@@ -14,7 +14,7 @@ set -euo pipefail
 APP_ENV="/var/www/otorrinonet2/.env"
 SECURITY_ENV="/etc/otorrinonet-security-scans.env"
 BACKUP_ROOT="/var/backups/otorrinonet"
-GPG_RECIPIENT="604767D2A98DF0F806A522B0CC65CC82AD55E625"  # OtorrinoNet Backup (backupkey mail.otorrinonet.com)
+GPG_RECIPIENT="5C7709EC20B274C10AC137C54FFC7407AE6CAC7C"  # Backup2027Otorrinonet
 LOG="/var/log/otorrinonet-backup.log"
 LOCK="/var/run/otorrinonet-backup.lock"
 ALERTA_EMAIL="drviverosorl@gmail.com"

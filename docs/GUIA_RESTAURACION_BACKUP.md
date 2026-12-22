@@ -23,7 +23,7 @@ Los respaldos de OtorrinoNet se generan con el script `/var/www/otorrinonet2/scr
 Antes de iniciar la restauración, asegúrese de contar con:
 
 1. **El archivo de respaldo cifrado** (`.dump.gz.gpg`).
-2. **La llave privada GPG** (`.asc` o `.key`) correspondiente al ID de destinatario `604767D2A98DF0F806A522B0CC65CC82AD55E625`.
+2. **La llave privada GPG** (`.asc` o `.key`) correspondiente al ID de destinatario `5C7709EC20B274C10AC137C54FFC7407AE6CAC7C`.
 3. **Contraseña/Passphrase de la llave privada GPG** (exportada mediante variable de entorno `GPG_PASSPHRASE`).
 4. **Archivo `.env`** configurado en `/var/www/otorrinonet2/.env` con la variable `DATABASE_URL`.
 5. **Herramientas de sistema instaladas**: `gpg`, `gzip`, `pg_restore`, `psql`.
