@@ -159,8 +159,8 @@ export const contactInfo: ContactInfo = {
     postalCode: '07300',
     country: 'México',
   },
-  phone: '',
-  whatsapp: '',
+  phone: '+52 56 6664 0559',
+  whatsapp: '+52 56 6664 0559',
   email: 'contacto@otorrinonet.com',
   schedule: [
     { days: 'Lunes a Miércoles', hours: '16:00 – 20:00' },

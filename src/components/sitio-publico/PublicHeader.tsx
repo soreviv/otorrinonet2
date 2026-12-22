@@ -4,7 +4,8 @@ import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
-import { Calendar, Menu, X } from 'lucide-react'
+import { Calendar, Menu, Phone, X } from 'lucide-react'
+import { contactInfo } from '@/lib/sitio-publico-data'
 
 const NAV_LINKS = [
   { label: 'Inicio', href: '/' },
@@ -56,6 +57,16 @@ export function PublicHeader() {
                 {label}
               </Link>
             ))}
+            {contactInfo.phone && (
+              <a
+                href={`tel:${contactInfo.phone.replace(/\s/g, '')}`}
+                aria-label={`Llamar al consultorio: ${contactInfo.phone}`}
+                className="flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-sky-600 dark:text-slate-400 dark:hover:text-sky-400 transition-colors"
+              >
+                <Phone className="w-4 h-4" aria-hidden="true" />
+                <span className="hidden lg:inline whitespace-nowrap">{contactInfo.phone}</span>
+              </a>
+            )}
             <Link
               href="/agendar"
               className="flex items-center gap-1.5 bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold px-4 py-2 rounded-xl transition-colors"
@@ -93,6 +104,15 @@ export function PublicHeader() {
               {label}
             </Link>
           ))}
+          {contactInfo.phone && (
+            <a
+              href={`tel:${contactInfo.phone.replace(/\s/g, '')}`}
+              className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300 font-medium py-2.5"
+            >
+              <Phone className="w-4 h-4" aria-hidden="true" />
+              Llamar: {contactInfo.phone}
+            </a>
+          )}
           <Link
             href="/agendar"
             onClick={() => setMobileOpen(false)}

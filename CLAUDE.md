@@ -37,7 +37,7 @@ Sistema clínico para el consultorio de otorrinolaringología del **Dr. Alejandr
   ```bash
   npx prisma db push && npx prisma generate
   ```
-- **Sitio público**: el layout `(public)/layout.tsx` es un pass-through vacío. Cada componente de `src/components/sitio-publico/` incluye `<PublicHeader>` y `<PublicFooter>` directamente.
+- **Sitio público**: el layout `(public)/layout.tsx` solo añade el botón flotante de WhatsApp. Cada componente de `src/components/sitio-publico/` incluye `<PublicHeader>` y `<PublicFooter>` directamente.
 - **`/agendar`**: usa `ssr: false` (dynamic import en `AgendarClient.tsx`) para evitar errores de hidratación con Turnstile y localStorage.
 - **Rutas legales**: `/legal/*` redirigen 301 a las rutas canónicas (`/privacidad`, `/terminos`, `/cookies`, `/descargo`). No agregar nuevas referencias a `/legal/*`.
 - **Configuración de clínica**: datos del doctor en `src/lib/clinic-config.ts` — se leen desde variables de entorno con fallback a la tabla `ClinicConfig` en BD.
@@ -64,7 +64,7 @@ Sistema clínico para el consultorio de otorrinolaringología del **Dr. Alejandr
 | `src/hooks/useCarrito.ts` | Hook de carrito (localStorage) |
 | `src/components/sitio-publico/PublicHeader.tsx` | Header compartido del sitio público |
 | `src/components/sitio-publico/PublicFooter.tsx` | Footer compartido del sitio público |
-| `src/app/(public)/layout.tsx` | Layout público (pass-through) |
+| `src/app/(public)/layout.tsx` | Layout público (botón flotante de WhatsApp) |
 | `src/app/(public)/autofactura/` | Autofactura CFDI 4.0 post-compra |
 | `src/app/staff/layout.tsx` | Layout del panel interno (async, verifica sesión) |
 | `src/app/staff/dgis/` | UI de exportación GIIS-B015 y reporte mensual |
@@ -92,6 +92,5 @@ Sistema clínico para el consultorio de otorrinolaringología del **Dr. Alejandr
 
 ## Pendientes conocidos
 
-- **FIX-09**: botón flotante de WhatsApp y enlace `tel:` en el header — bloqueado hasta que el Dr. Viveros confirme su número de celular. Rellenar `phone` y `whatsapp` en `src/lib/sitio-publico-data.ts` y añadir el botón flotante en `src/app/(public)/layout.tsx`.
 - **FHIR export**: endpoints individuales y bulk — requiere definir sistema receptor (laboratorio, HIS, IMSS).
 

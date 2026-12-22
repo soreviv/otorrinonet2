@@ -118,7 +118,7 @@ Frameworks: **Vitest** (unitarias) + **Playwright** (E2E).
 
 ## Roadmap y Pendientes
 
-- [ ] **FIX-09:** Botón flotante de WhatsApp en header — bloqueado hasta confirmación de número definitivo del Dr. Viveros.
+- [x] **FIX-09:** Botón flotante de WhatsApp y teléfono en el header.
 - [ ] **NOM-024 Track 4:** GIIS-A004 SGSI (11 dominios ISO 27799 / Declaración de Aplicabilidad DDA). Requiere periodo de madurez de 6 meses.
 - [ ] **HL7-FHIR R4:** Endpoints de interoperabilidad clínica individual y bulk (pendiente definición de receptor).
 - [ ] **Telemedicina:** Integración futura de videoconsultas (Daily.co) — largo plazo.
