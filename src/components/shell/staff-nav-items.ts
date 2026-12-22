@@ -8,6 +8,7 @@ import {
   Package,
   DatabaseZap,
   Wallet,
+  KeyRound,
 } from 'lucide-react'
 import type { StaffRole } from './StaffShell'
 
@@ -73,5 +74,11 @@ export const staffNavItems = [
     href: '/staff/configuracion',
     icon: Settings,
     roles: ['medico'] as StaffRole[],
+  },
+  {
+    id: 'seguridad',
+    label: 'Seguridad de mi cuenta',
+    href: '/staff/seguridad',
+    icon: KeyRound,
   },
 ]

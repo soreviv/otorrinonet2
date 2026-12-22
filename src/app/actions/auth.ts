@@ -13,13 +13,27 @@ import {
   deleteSession,
 } from '@/lib/session'
 import { logAction } from '@/lib/audit'
-import { sendPasswordResetEmail } from '@/lib/mailer'
+import { sendPasswordResetEmail, sendRecoveryCodeUsedEmail } from '@/lib/mailer'
+import { sendStaffPush } from '@/lib/ntfy'
+import { looksLikeRecoveryCode } from '@/lib/recovery-codes'
+import { issueRecoveryCodes, consumeRecoveryCode, countRemainingRecoveryCodes } from '@/lib/recovery-codes-store'
 import { getClinicConfigFromDB } from '@/lib/clinic-config'
 import { checkRateLimit, recordFailure, clearRateLimit } from '@/lib/rate-limit'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export type ActionResult = { error: string } | { ok: true }
+
+/** Al activar 2FA se devuelven los códigos de respaldo para mostrarlos una sola vez. */
+export type Setup2faResult = { error: string } | { ok: true; recoveryCodes: string[] }
+
+/** `usedRecoveryCode` indica que entró con un código de respaldo (la UI lo manda a Seguridad). */
+export type Verify2faResult =
+  | { error: string }
+  | { ok: true; usedRecoveryCode?: false }
+  | { ok: true; usedRecoveryCode: true; remaining: number }
+
+const TOO_MANY_2FA = 'Demasiados intentos fallidos. Espere 30 minutos e intente de nuevo.'
 
 // ─── Login (step 1) ───────────────────────────────────────────────────────────
 
@@ -78,47 +92,70 @@ export async function getSetup2faData(): Promise<{ secret: string; otpauth: stri
   return { secret, otpauth, email: user.email }
 }
 
-export async function confirmSetup2faAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+export async function confirmSetup2faAction(_prev: Setup2faResult | null, formData: FormData): Promise<Setup2faResult> {
   const code = formData.get('code')?.toString().trim() ?? ''
   const pending = await getPendingSession()
   if (!pending) return { error: 'Sesión expirada. Inicia sesión de nuevo.' }
+
+  const rlKey = `2fa:${pending.userId}`
+  if (checkRateLimit(rlKey).blocked) return { error: TOO_MANY_2FA }
 
   const user = await prisma.staffUser.findUnique({ where: { id: pending.userId } })
   if (!user?.totpSecret) return { error: 'Error de configuración. Intenta de nuevo.' }
 
   const valid = verifySync({ token: code, secret: user.totpSecret })
-  if (!valid) return { error: 'Código incorrecto. Intenta de nuevo.' }
+  if (!valid) {
+    recordFailure(rlKey)
+    return { error: 'Código incorrecto. Intenta de nuevo.' }
+  }
 
+  clearRateLimit(rlKey)
   const updated = await prisma.staffUser.update({
     where: { id: user.id },
     data: { totpEnabled: true, lastAccess: new Date() },
     select: { sessionVersion: true },
   })
+  // Códigos nuevos cada vez que se configura la app; los anteriores dejan de servir.
+  const recoveryCodes = await issueRecoveryCodes(user.id)
 
   await deletePendingSession()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   await createSession({ userId: user.id, email: user.email, name: user.name, role: user.role as any, sessionVersion: updated.sessionVersion })
   await logAction({ action: 'login_ok', resource: 'auth', userId: user.id, details: { method: '2fa_setup' } })
+  await logAction({ action: 'creacion', resource: 'recovery_codes', userId: user.id, details: { count: recoveryCodes.length } })
 
-  return { ok: true }
+  return { ok: true, recoveryCodes }
 }
 
 // ─── Verify 2FA (step 2b — returning user) ────────────────────────────────────
 
-export async function verify2faAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+export async function verify2faAction(_prev: Verify2faResult | null, formData: FormData): Promise<Verify2faResult> {
   const code = formData.get('code')?.toString().trim() ?? ''
   const pending = await getPendingSession()
   if (!pending) return { error: 'Sesión expirada. Inicia sesión de nuevo.' }
 
-  const user = await prisma.staffUser.findUnique({ where: { id: pending.userId } })
-  if (!user?.totpSecret) return { error: 'Error de autenticación. Contacta al administrador.' }
+  // Mismo límite para TOTP y códigos de respaldo: 5 fallos → 30 min de bloqueo.
+  const rlKey = `2fa:${pending.userId}`
+  if (checkRateLimit(rlKey).blocked) return { error: TOO_MANY_2FA }
 
-  const valid = verifySync({ token: code, secret: user.totpSecret })
+  const user = await prisma.staffUser.findUnique({ where: { id: pending.userId } })
+  if (!user?.totpSecret || !user.totpEnabled) return { error: 'Error de autenticación. Contacta al administrador.' }
+
+  const isRecovery = looksLikeRecoveryCode(code)
+  const valid = isRecovery
+    ? await consumeRecoveryCode(user.id, code)
+    : verifySync({ token: code, secret: user.totpSecret })
+
   if (!valid) {
-    await logAction({ action: 'login_fallido', resource: 'auth', userId: user.id, details: { reason: 'invalid_totp' } })
+    recordFailure(rlKey)
+    await logAction({
+      action: 'login_fallido', resource: 'auth', userId: user.id,
+      details: { reason: isRecovery ? 'invalid_recovery_code' : 'invalid_totp' },
+    })
     return { error: 'Código incorrecto. Intenta de nuevo.' }
   }
 
+  clearRateLimit(rlKey)
   const updated = await prisma.staffUser.update({
     where: { id: user.id },
     data: { lastAccess: new Date() },
@@ -128,9 +165,30 @@ export async function verify2faAction(_prev: ActionResult | null, formData: Form
   await deletePendingSession()
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   await createSession({ userId: user.id, email: user.email, name: user.name, role: user.role as any, sessionVersion: updated.sessionVersion })
-  await logAction({ action: 'login_ok', resource: 'auth', userId: user.id, details: { method: 'totp' } })
 
-  return { ok: true }
+  if (!isRecovery) {
+    await logAction({ action: 'login_ok', resource: 'auth', userId: user.id, details: { method: 'totp' } })
+    return { ok: true }
+  }
+
+  const remaining = await countRemainingRecoveryCodes(user.id)
+  await logAction({ action: 'login_ok', resource: 'auth', userId: user.id, details: { method: 'recovery_code', remaining } })
+  notifyRecoveryCodeUsed({ id: user.id, email: user.email, name: user.name }, remaining)
+  return { ok: true, usedRecoveryCode: true, remaining }
+}
+
+/** Avisa por correo al usuario y por push al staff. Nunca lanza error ni bloquea el login. */
+function notifyRecoveryCodeUsed(user: { id: string; email: string; name: string }, remaining: number): void {
+  getClinicConfigFromDB()
+    .then(cfg => sendRecoveryCodeUsedEmail(user.email, user.name, remaining, cfg))
+    .catch(err => console.error('[auth] No se pudo enviar el aviso de código de respaldo:', err))
+  void sendStaffPush({
+    title: 'Inicio de sesión con código de respaldo',
+    message: `${user.name} entró con un código de respaldo. Le quedan ${remaining}. Si no fue esa persona, revisa la bitácora.`,
+    priority: 4,
+    tags: ['warning', 'key'],
+    click: `${process.env.NEXT_PUBLIC_APP_URL ?? ''}/staff/configuracion`,
+  })
 }
 
 // ─── Logout ───────────────────────────────────────────────────────────────────

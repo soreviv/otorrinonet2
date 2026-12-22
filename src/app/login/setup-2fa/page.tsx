@@ -34,7 +34,7 @@ export default async function Setup2faPage() {
           </ol>
         </div>
 
-        <Setup2faForm otpauth={data.otpauth} secret={data.secret} />
+        <Setup2faForm otpauth={data.otpauth} secret={data.secret} email={data.email} />
       </div>
     </div>
   )

@@ -183,6 +183,45 @@ export async function sendPasswordResetEmail(
   })
 }
 
+// ─── Alerta: se usó un código de respaldo de 2FA ─────────────────────────────
+
+export async function sendRecoveryCodeUsedEmail(
+  toEmail: string,
+  toNombre: string,
+  remaining: number,
+  cfg: ClinicConfig,
+): Promise<void> {
+  if (process.env.NODE_ENV === 'test') return
+
+  const securityUrl = `${appUrl()}/staff/seguridad`
+  const when = new Date().toLocaleString('es-MX', { timeZone: 'America/Mexico_City', dateStyle: 'long', timeStyle: 'short' })
+
+  await getTransport().sendMail({
+    from: sender(cfg),
+    to: `"${toNombre}" <${toEmail}>`,
+    subject: `Se usó un código de respaldo para entrar — ${cfg.clinicName}`,
+    text: [
+      `Estimado/a ${toNombre},`,
+      '',
+      `Alguien entró a su cuenta del panel el ${when} usando un código de respaldo en lugar de la app de verificación.`,
+      `Le quedan ${remaining} código(s) sin usar.`,
+      '',
+      'Si fue usted, no tiene que hacer nada más. Si perdió su teléfono, configure la app de nuevo y genere códigos nuevos en:',
+      securityUrl,
+      '',
+      'Si NO fue usted, cambie su contraseña de inmediato y avise al médico responsable.',
+    ].join('\n'),
+    html: emailLayout(`
+      <p>Estimado/a <strong>${esc(toNombre)}</strong>,</p>
+      <p>Alguien entró a su cuenta del panel el <strong>${esc(when)}</strong> usando un <strong>código de respaldo</strong> en lugar de la app de verificación.</p>
+      <p>Le quedan <strong>${remaining}</strong> código(s) sin usar.</p>
+      <p>Si fue usted, no tiene que hacer nada más. Si perdió su teléfono, configure la app de nuevo y genere códigos nuevos:</p>
+      <p>${ctaButton('Ir a Seguridad de mi cuenta', securityUrl)}</p>
+      <p style="color:#b91c1c;font-size:0.875em"><strong>Si NO fue usted</strong>, cambie su contraseña de inmediato y avise al médico responsable.</p>
+    `, cfg),
+  })
+}
+
 // ─── Citas del portal ────────────────────────────────────────────────────────
 
 export interface AppointmentEmailData {

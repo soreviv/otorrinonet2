@@ -26,23 +26,32 @@ async function main() {
       email: 'drviverosorl@gmail.com',
       name: 'Dr. Alejandro Viveros Domínguez',
       role: 'medico' as const,
-      password: process.env.SEED_PASSWORD_MEDICO ?? fallback,
+      password: process.env.SEED_PASSWORD_MEDICO || fallback,
     },
     {
       email: 'carmen.salinas@viverosorl.com',
       name: 'Lic. Carmen Salinas Ruiz',
       role: 'recepcionista' as const,
-      password: process.env.SEED_PASSWORD_RECEPCIONISTA ?? fallback,
+      password: process.env.SEED_PASSWORD_RECEPCIONISTA || fallback,
     },
     {
       email: 'patricia.morales@viverosorl.com',
       name: 'Enf. Patricia Morales Díaz',
       role: 'enfermera' as const,
-      password: process.env.SEED_PASSWORD_ENFERMERA ?? fallback,
+      password: process.env.SEED_PASSWORD_ENFERMERA || fallback,
     },
   ]
 
-  for (const u of staffSeed) {
+  // La recepcionista y la enfermera son cuentas de ejemplo: solo se crean si su
+  // contraseña está definida en .env. La cuenta del médico siempre se crea.
+  const toCreate = staffSeed.filter(
+    (u) =>
+      u.role === 'medico' ||
+      (u.role === 'recepcionista' && process.env.SEED_PASSWORD_RECEPCIONISTA) ||
+      (u.role === 'enfermera' && process.env.SEED_PASSWORD_ENFERMERA),
+  )
+
+  for (const u of toCreate) {
     const usingFallback = u.password === fallback
     const passwordHash = await bcrypt.hash(u.password, 12)
     await prisma.staffUser.upsert({

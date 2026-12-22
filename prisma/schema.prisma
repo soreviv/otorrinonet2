@@ -35,8 +35,24 @@ model StaffUser {
   prescriptions       Prescription[]
   labOrders           LabOrder[]
   passwordResetTokens PasswordResetToken[]
+  recoveryCodes       StaffRecoveryCode[]
 
   @@map("staff_users")
+}
+
+/// Códigos de respaldo de un solo uso para entrar sin la app de 2FA.
+/// Solo se guarda el SHA-256 del código; el código en claro se muestra una vez.
+model StaffRecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user StaffUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
+  @@map("staff_recovery_codes")
 }
 
 model PasswordResetToken {

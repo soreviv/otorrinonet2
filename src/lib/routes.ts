@@ -20,6 +20,7 @@ export const ROUTES = {
     notas: '/staff/notas',
     admin: '/staff/admin',
     config: '/staff/configuracion',
+    seguridad: '/staff/seguridad',
   },
   login: '/login',
   setup2fa: '/login/setup-2fa',

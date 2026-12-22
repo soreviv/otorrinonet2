@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { verifySession } from '@/lib/dal'
 import { logAction } from '@/lib/audit'
 import bcrypt from 'bcryptjs'
+import { clearTwoFactor } from '@/lib/recovery-codes-store'
 
 export interface FechaBloqueo {
   id: string
@@ -248,6 +249,26 @@ export async function toggleStaffUserStatus(userId: string): Promise<void> {
 
   await prisma.staffUser.update({ where: { id: userId }, data: { activo: !user.activo } })
   void logAction({ action: 'modificacion', resource: 'staff_user', resourceId: userId, userId: session.userId })
+}
+
+/**
+ * El médico reinicia el 2FA de otra persona del staff (p. ej. perdió su teléfono
+ * y sus códigos de respaldo). Borra su TOTP y sus códigos y cierra sus sesiones;
+ * en su siguiente inicio de sesión verá un QR nuevo.
+ * Confirma la identidad de la persona antes de usarlo.
+ */
+export async function resetStaffUserTwoFactor(userId: string): Promise<void> {
+  const session = await verifySession()
+  if (session.role !== 'medico') throw new Error('Sin autorización')
+  if (userId === session.userId) {
+    throw new Error('Para tu propia cuenta usa "Seguridad de mi cuenta".')
+  }
+
+  const user = await prisma.staffUser.findUnique({ where: { id: userId }, select: { id: true } })
+  if (!user) throw new Error('Usuario no encontrado')
+
+  await clearTwoFactor(userId)
+  void logAction({ action: 'modificacion', resource: 'two_factor', resourceId: userId, userId: session.userId, details: { reason: 'reinicio_por_medico' } })
 }
 
 // ─── Auditoría ────────────────────────────────────────────────────────────────

@@ -8,7 +8,7 @@ import {
   CalendarX2, CalendarOff, Trash2, Calendar, Star, ArrowRight,
 } from 'lucide-react'
 import {
-  saveClinicConfig, createStaffUser, toggleStaffUserStatus, saveDiasFeriados,
+  saveClinicConfig, createStaffUser, toggleStaffUserStatus, resetStaffUserTwoFactor, saveDiasFeriados,
   type ClinicConfigData, type StaffUserData, type AuditLogRecord, type FechaBloqueo,
 } from '@/app/actions/configuracion'
 import { LogoUploader } from '@/components/configuracion/LogoUploader'
@@ -256,6 +256,24 @@ function UsuariosTab({ initial, currentUserId }: { initial: StaffUserData[]; cur
     })
   }
 
+  function handleResetTwoFactor(u: StaffUserData) {
+    const ok = window.confirm(
+      `¿Reiniciar la verificación en dos pasos de ${u.name}?\n\n` +
+      'Úsalo solo si perdió su teléfono y sus códigos de respaldo, y después de confirmar que es esa persona. ' +
+      'Se cerrarán sus sesiones y en su siguiente inicio de sesión configurará la app de nuevo.',
+    )
+    if (!ok) return
+    setErr('')
+    startTransition(async () => {
+      try {
+        await resetStaffUserTwoFactor(u.id)
+        setUsers(list => list.map(x => x.id === u.id ? { ...x, totpEnabled: false } : x))
+      } catch {
+        setErr('No se pudo reiniciar el 2FA. Recarga la página e intenta de nuevo.')
+      }
+    })
+  }
+
   const roleLabel: Record<string, string> = { medico: 'Médico', enfermera: 'Enfermera', recepcionista: 'Recepcionista' }
 
   return (
@@ -277,6 +295,11 @@ function UsuariosTab({ initial, currentUserId }: { initial: StaffUserData[]; cur
                 <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${u.totpEnabled ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'}`}>
                   {u.totpEnabled ? '2FA ✓' : 'Sin 2FA'}
                 </span>
+                {u.id !== currentUserId && u.totpEnabled && (
+                  <button onClick={() => handleResetTwoFactor(u)} className={BTN_OUTLINE} disabled={isPending}>
+                    <RefreshCw className="w-3.5 h-3.5 text-amber-500" strokeWidth={2} />Reiniciar 2FA
+                  </button>
+                )}
                 {u.id !== currentUserId && (
                   <button onClick={() => handleToggle(u.id)} className={BTN_OUTLINE} disabled={isPending}>
                     {u.status === 'activo'
@@ -288,6 +311,7 @@ function UsuariosTab({ initial, currentUserId }: { initial: StaffUserData[]; cur
             </div>
           ))}
         </div>
+        {err && !showForm && <p className="mt-3 text-xs text-rose-600">{err}</p>}
 
         {showForm ? (
           <div className="mt-4 border border-sky-200 dark:border-sky-900 rounded-2xl p-5 bg-sky-50 dark:bg-sky-950/20 space-y-4">

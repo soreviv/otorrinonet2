@@ -20,6 +20,7 @@ Sistema clínico para el consultorio de otorrinolaringología del **Dr. Alejandr
 - **Tailwind CSS v4**
 - **JWT** en cookie `session` (8 h) — `verifySession()` en `src/lib/dal.ts`
 - **2FA TOTP** — obligatorio para todo el personal; configuración en primer login
+- **Códigos de respaldo 2FA** — 10 códigos de un solo uso al activar TOTP (tabla `staff_recovery_codes`, solo SHA-256). Entrar con uno avisa por correo y ntfy. Cada usuario los regenera o reconfigura su app en `/staff/seguridad` (pide contraseña); el médico puede reiniciar el 2FA de otra persona en Configuración → Usuarios
 - **Sesiones revocables** — `sessionVersion` en `StaffUser`; incrementar para revocar
 - **Rate-limit en login** — 5 intentos / 15 min → bloqueo 30 min (en memoria, `src/app/actions/auth.ts`)
 - **Stripe** — pagos de la tienda; webhook en `/api/stripe/webhook`
@@ -51,6 +52,8 @@ Sistema clínico para el consultorio de otorrinolaringología del **Dr. Alejandr
 |---|---|
 | `src/lib/dal.ts` | `verifySession()` — autenticación y capa de acceso a datos |
 | `src/lib/clinic-config.ts` | Configuración del doctor/clínica |
+| `src/lib/recovery-codes.ts` / `recovery-codes-store.ts` | Códigos de respaldo 2FA (generar, hash, gastar). Las funciones de BD viven en `lib/` y no en `'use server'` para no exponerlas al navegador |
+| `src/app/actions/seguridad.ts` | Server Actions de "Seguridad de mi cuenta" (`/staff/seguridad`) |
 | `src/lib/routes.ts` | Rutas canónicas de la app |
 | `src/lib/sitio-publico-data.ts` | Contenido estático del sitio público |
 | `src/lib/stripe.ts` | Cliente Stripe server-side (lazy init, evita error en build) |
