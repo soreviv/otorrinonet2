@@ -67,5 +67,5 @@ sgsi/
 
 /deploy/maintenance/ACTIVO
 
-# Log de tareas programadas (scripts/cron-otorrinonet.sh)
+# Log de tareas programadas (scripts/tareas/cron-otorrinonet.sh)
 /logs/

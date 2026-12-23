@@ -115,11 +115,7 @@ mkdir -p /var/log/caddy
 chown -R caddy:caddy /var/log/caddy
 
 log "Instalando config de Caddy (HTTPS automático con Let's Encrypt / ZeroSSL)"
-if [[ -f "${SCRIPT_DIR}/../deploy/Caddyfile" ]]; then
-  cp "${SCRIPT_DIR}/../deploy/Caddyfile" /etc/caddy/Caddyfile
-else
-  cp "${SCRIPT_DIR}/Caddyfile" /etc/caddy/Caddyfile
-fi
+cp "${SCRIPT_DIR}/../../deploy/Caddyfile" /etc/caddy/Caddyfile
 # Validar como caddy: si root valida primero, crea access.log con dueño root
 # y el servicio no puede abrirlo. restart (no reload) porque el Caddyfile usa `admin off`.
 runuser -u caddy -- caddy validate --config /etc/caddy/Caddyfile
@@ -127,21 +123,23 @@ chown -R caddy:caddy /var/log/caddy
 systemctl restart caddy
 
 log "Instalando scripts operativos, unidades systemd y logrotate"
-for bin_script in backup-db-otorrinonet.sh run-security-scans.sh; do
-  if [[ -f "${SCRIPT_DIR}/${bin_script}" ]]; then
-    install -m 755 "${SCRIPT_DIR}/${bin_script}" "/usr/local/bin/${bin_script}"
+RESPALDOS="${SCRIPT_DIR}/../respaldos"
+SEGURIDAD="${SCRIPT_DIR}/../seguridad"
+for bin_script in "${RESPALDOS}/backup-db-otorrinonet.sh" "${SEGURIDAD}/run-security-scans.sh"; do
+  if [[ -f "${bin_script}" ]]; then
+    install -m 755 "${bin_script}" /usr/local/bin/
   fi
 done
-for unit_file in backup-db-otorrinonet.service backup-db-otorrinonet.timer security-scans.service security-scans.timer; do
-  if [[ -f "${SCRIPT_DIR}/${unit_file}" ]]; then
-    install -m 644 "${SCRIPT_DIR}/${unit_file}" "/etc/systemd/system/${unit_file}"
+for unit_file in "${RESPALDOS}"/backup-db-otorrinonet.{service,timer} "${SEGURIDAD}"/security-scans.{service,timer}; do
+  if [[ -f "${unit_file}" ]]; then
+    install -m 644 "${unit_file}" /etc/systemd/system/
   fi
 done
-if [[ -f "${SCRIPT_DIR}/otorrinonet-backup.logrotate" ]]; then
-  install -m 644 "${SCRIPT_DIR}/otorrinonet-backup.logrotate" /etc/logrotate.d/otorrinonet-backup
+if [[ -f "${RESPALDOS}/otorrinonet-backup.logrotate" ]]; then
+  install -m 644 "${RESPALDOS}/otorrinonet-backup.logrotate" /etc/logrotate.d/otorrinonet-backup
 fi
-if [[ -f "${SCRIPT_DIR}/otorrinonet-security-scans.logrotate" ]]; then
-  install -m 644 "${SCRIPT_DIR}/otorrinonet-security-scans.logrotate" /etc/logrotate.d/otorrinonet-security-scans
+if [[ -f "${SEGURIDAD}/otorrinonet-security-scans.logrotate" ]]; then
+  install -m 644 "${SEGURIDAD}/otorrinonet-security-scans.logrotate" /etc/logrotate.d/otorrinonet-security-scans
 fi
 systemctl daemon-reload
 systemctl enable --now backup-db-otorrinonet.timer 2>/dev/null || true
@@ -170,7 +168,7 @@ cat <<SUMMARY
    [usuario ${APP_USER}] 5. pm2 start ecosystem.config.cjs && pm2 save
    [usuario ${APP_USER}] 6. pm2 startup   (imprime un comando — ese comando sí se corre como root)
    [root]                7. Instalar y levantar ntfy en 127.0.0.1:8080 (para ntfy.otorrinonet.com)
-   [root]                8. Correr ${APP_DIR}/scripts/install-security-tools.sh, crear
+   [root]                8. Correr ${APP_DIR}/scripts/seguridad/install-security-tools.sh, crear
                             /etc/otorrinonet-security-scans.env y habilitar security-scans.timer
    [root]                9. Importar llave pública GPG para backups: gpg --homedir /root/.gnupg --import <pubkey.asc>
    [en el registrador]  10. Apuntar DNS de otorrinonet.com, www y ntfy a la IP del VPS

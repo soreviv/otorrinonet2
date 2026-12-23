@@ -1,19 +1,23 @@
 #!/bin/bash
 # Pull remoto de backups cifrados de OtorrinoNet (regla 3-2-1).
-# Corre en el SERVIDOR REMOTO (destino), no en el VPS de producción.
-# Usa la cuenta "backup-pull" del VPS origen, restringida por rrsync -ro
-# a /var/backups/otorrinonet (solo lectura, sin shell).
+# Corre en la PC del Dr. Viveros (destino), no en el VPS de producción.
+# Se instala con instalar-descarga-pc.sh.
+# Usa la cuenta "backup-pull" del VPS origen (crear-cuenta-backup-pull.sh),
+# restringida por rrsync -ro a /var/backups/otorrinonet (solo lectura, sin shell).
 
 set -euo pipefail
 
-ORIGEN_HOST="backup-pull@otorrinonet.com"        # ajustar: host o IP del VPS origen
-ORIGEN_DIR="/var/backups/otorrinonet/"
+ORIGEN_HOST="backup-pull@otorrinonet.com"
+ORIGEN_DIR="/"    # relativo a la carpeta que fija rrsync: equivale a /var/backups/otorrinonet/
 DESTINO_DIR="/var/backups/otorrinonet-remoto/"
 SSH_KEY="/root/.ssh/backup-pull_ed25519"          # clave privada que hace pareja con la pública en authorized_keys del origen
+KNOWN_HOSTS="/root/.ssh/known_hosts_otorrinonet"  # identidad del VPS, la escribe el instalador
 LOG="/var/log/pull-backup-otorrinonet.log"
 ALERTA_EMAIL="drviverosorl@gmail.com"
 LOCK="/var/run/pull-backup-otorrinonet.lock"
 PULL_ENV="/etc/otorrinonet-pull-backup.env"
+INTENTOS="${INTENTOS:-6}"                         # la PC puede encenderse antes de tener internet
+ESPERA="${ESPERA:-300}"                           # segundos entre intentos
 
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG"; }
 
@@ -60,22 +64,33 @@ mkdir -p "$DESTINO_DIR"
 
 log "Iniciando pull de backups desde ${ORIGEN_HOST}"
 
-if ! rsync -avz --stats \
-    -e "ssh -i ${SSH_KEY} -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes" \
-    "${ORIGEN_HOST}:${ORIGEN_DIR}" "${DESTINO_DIR}" >>"$LOG" 2>&1; then
-  log "ERROR: rsync falló"
-  enviar_alerta "[OtorrinoNet] Falla en pull de backups" \
-    "El rsync de backups desde ${ORIGEN_HOST} falló el $(date). Revisar ${LOG} en $(hostname)."
-  exit 1
-fi
+descargar() {
+  rsync -avz --stats --timeout=120 \
+    -e "ssh -i ${SSH_KEY} -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${KNOWN_HOSTS}" \
+    "${ORIGEN_HOST}:${ORIGEN_DIR}" "${DESTINO_DIR}" >>"$LOG" 2>&1
+}
 
-# Verifica que realmente llegó el dump de hoy (evita un "éxito" silencioso
-# si el timer del origen falló mucho antes de que corriera este pull).
-HOY=$(date +%Y-%m-%d)
-if ! find "${DESTINO_DIR}diario" -name "otorrinonet_${HOY}*.dump.gz.gpg" -mtime -1 2>/dev/null | grep -q .; then
-  log "ERROR: no se encontró el dump de hoy (${HOY}) en ${DESTINO_DIR}diario tras el pull"
+intento=1
+until descargar; do
+  if (( intento >= INTENTOS )); then
+    log "ERROR: rsync falló tras ${intento} intento(s)"
+    enviar_alerta "[OtorrinoNet] Falla en pull de backups" \
+      "El rsync de backups desde ${ORIGEN_HOST} falló el $(date). Revisar ${LOG} en $(hostname)."
+    exit 1
+  fi
+  log "AVISO: intento ${intento} de ${INTENTOS} falló; reintento en ${ESPERA} s"
+  sleep "$ESPERA"
+  intento=$((intento + 1))
+done
+
+# Verifica que llegó el dump más reciente que debe existir (evita un "éxito"
+# silencioso si falló el origen). El VPS respalda a las 03:00: antes de las 03:30
+# se espera el de ayer, para no dar una falsa alarma si la PC se enciende de madrugada.
+ESPERADO="$(TZ=America/Mexico_City date -d '210 minutes ago' +%Y-%m-%d)"
+if [[ ! -s "${DESTINO_DIR}diario/otorrinonet_${ESPERADO}.dump.gz.gpg" ]]; then
+  log "ERROR: no se encontró el dump del ${ESPERADO} en ${DESTINO_DIR}diario tras el pull"
   enviar_alerta "[OtorrinoNet] Backup remoto desactualizado" \
-    "No se encontró otorrinonet_${HOY}*.dump.gz.gpg en ${DESTINO_DIR}diario tras el rsync del $(date). Revisar el timer 'otorrinonet-backup' en el VPS origen."
+    "No se encontró otorrinonet_${ESPERADO}.dump.gz.gpg en ${DESTINO_DIR}diario tras el rsync del $(date). Revisar 'backup-db-otorrinonet.timer' en el VPS origen."
   exit 1
 fi
 

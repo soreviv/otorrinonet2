@@ -2,13 +2,13 @@
 
 Esta guía describe el procedimiento para restaurar la base de datos PostgreSQL de **OtorrinoNet** a partir de los archivos de respaldo cifrados generados por la política de respaldos (estrategia 3-2-1).
 
-Para una referencia rápida de comandos, consulte también [`scripts/RESTORE.md`](../scripts/RESTORE.md).
+Para una referencia rápida de comandos, consulte también [`scripts/respaldos/RESTORE.md`](../scripts/respaldos/RESTORE.md).
 
 ---
 
 ## 1. Arquitectura de Respaldos y Seguridad
 
-Los respaldos de OtorrinoNet se generan con el script `/var/www/otorrinonet2/scripts/backup-db-otorrinonet.sh` y se almacenan cifrados en `/var/backups/otorrinonet/{diario,semanal,mensual}` (junto con réplica remota externa).
+Los respaldos de OtorrinoNet se generan con el script `/var/www/otorrinonet2/scripts/respaldos/backup-db-otorrinonet.sh` y se almacenan cifrados en `/var/backups/otorrinonet/{diario,semanal,mensual}` (junto con réplica remota externa).
 
 - **Formato original**: Dump personalizado de PostgreSQL (`pg_dump -Fc`).
 - **Compresión**: `gzip`.
@@ -32,12 +32,12 @@ Antes de iniciar la restauración, asegúrese de contar con:
 
 ## 3. Método 1: Restauración Automatizada (Recomendado)
 
-Utilice el script `scripts/restore-db-otorrinonet.sh`.
+Utilice el script `scripts/respaldos/restore-db-otorrinonet.sh`.
 
 ### Sintaxis
 
 ```bash
-/var/www/otorrinonet2/scripts/restore-db-otorrinonet.sh <archivo_backup.dump.gz.gpg> [llave_privada.asc]
+/var/www/otorrinonet2/scripts/respaldos/restore-db-otorrinonet.sh <archivo_backup.dump.gz.gpg> [llave_privada.asc]
 ```
 
 > [!CAUTION]
@@ -47,12 +47,12 @@ Utilice el script `scripts/restore-db-otorrinonet.sh`.
 
 #### Ejemplo A: Si la llave privada ya está importada en el llavero GPG del sistema
 ```bash
-/var/www/otorrinonet2/scripts/restore-db-otorrinonet.sh /var/backups/otorrinonet/diario/otorrinonet_2026-05-18.dump.gz.gpg
+/var/www/otorrinonet2/scripts/respaldos/restore-db-otorrinonet.sh /var/backups/otorrinonet/diario/otorrinonet_2026-05-18.dump.gz.gpg
 ```
 
 #### Ejemplo B: Importando la llave privada automáticamente durante la ejecución
 ```bash
-/var/www/otorrinonet2/scripts/restore-db-otorrinonet.sh \
+/var/www/otorrinonet2/scripts/respaldos/restore-db-otorrinonet.sh \
   /var/backups/otorrinonet/diario/otorrinonet_2026-05-18.dump.gz.gpg \
   /ruta/a/clave_privada_otorrinonet.asc
 ```
@@ -60,7 +60,7 @@ Utilice el script `scripts/restore-db-otorrinonet.sh`.
 #### Ejemplo C: Pasando la contraseña de la llave privada mediante variable de entorno
 ```bash
 export GPG_PASSPHRASE="MiContrasenaSeguraGPG"
-/var/www/otorrinonet2/scripts/restore-db-otorrinonet.sh \
+/var/www/otorrinonet2/scripts/respaldos/restore-db-otorrinonet.sh \
   /var/backups/otorrinonet/diario/otorrinonet_2026-05-18.dump.gz.gpg \
   /ruta/a/clave_privada_otorrinonet.asc
 ```

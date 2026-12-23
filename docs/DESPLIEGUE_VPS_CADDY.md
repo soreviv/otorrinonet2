@@ -40,11 +40,11 @@ Administrado por PM2 (ecosystem.config.cjs)                   Streaming SSE / We
 
 ### Opción A: Aprovisionamiento Automatizado (Recomendado)
 
-El repositorio incluye el script `scripts/bootstrapcaddy.sh` que instala y configura PostgreSQL, Node.js, PM2, Caddy y el firewall UFW:
+El repositorio incluye el script `scripts/servidor/bootstrapcaddy.sh` que instala y configura PostgreSQL, Node.js, PM2, Caddy y el firewall UFW:
 
 ```bash
 # Conectado como root o con sudo en el VPS nuevo:
-sudo bash scripts/bootstrapcaddy.sh
+sudo bash scripts/servidor/bootstrapcaddy.sh
 ```
 
 ### Opción B: Instalación Manual Paso a Paso
@@ -262,7 +262,7 @@ psql "$DATABASE_URL" -c 'DROP TABLE "_prisma_migrations";'
 npx prisma db push
 ```
 > [!CAUTION]
-> `db push` no guarda historial. Si un cambio elimina o renombra una columna, Prisma avisa y se detiene; **respaldar la base antes** (`scripts/backup-db-otorrinonet.sh`) y solo entonces usar `--accept-data-loss`.
+> `db push` no guarda historial. Si un cambio elimina o renombra una columna, Prisma avisa y se detiene; **respaldar la base antes** (`scripts/respaldos/backup-db-otorrinonet.sh`) y solo entonces usar `--accept-data-loss`.
 
 Pendiente a futuro: generar una migración base desde el schema y marcarla aplicada con `prisma migrate resolve --applied` para volver a tener migraciones versionadas.
 

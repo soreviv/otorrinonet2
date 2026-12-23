@@ -1,11 +1,11 @@
 #!/bin/bash
 # Dispara las tareas programadas de la app: recordatorio de cita (24 h antes) y encuesta NPS.
-# Uso:  bash /var/www/otorrinonet2/scripts/cron-otorrinonet.sh reminder|nps
+# Uso:  bash /var/www/otorrinonet2/scripts/tareas/cron-otorrinonet.sh reminder|nps
 #
 # Se instala en el crontab del usuario soreviv (no requiere sudo):
 #   CRON_TZ=America/Mexico_City
-#   0 10 * * * bash /var/www/otorrinonet2/scripts/cron-otorrinonet.sh reminder
-#   0 19 * * * bash /var/www/otorrinonet2/scripts/cron-otorrinonet.sh nps
+#   0 10 * * * bash /var/www/otorrinonet2/scripts/tareas/cron-otorrinonet.sh reminder
+#   0 19 * * * bash /var/www/otorrinonet2/scripts/tareas/cron-otorrinonet.sh nps
 #
 # Llama directo a Next.js en 127.0.0.1:5000 (no pasa por Caddy), así funciona aunque
 # el sitio público esté en modo "en construcción". Lee CRON_SECRET del .env.

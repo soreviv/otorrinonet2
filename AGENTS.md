@@ -50,7 +50,7 @@ Ver [`CLAUDE.md`](./CLAUDE.md) y [`README.md`](./README.md) para el stack comple
 
 ### Infraestructura
 
-- La configuración activa del servidor web y proxy inverso (Caddy) está en `/etc/caddy/Caddyfile` (referencia en repositorio: `deploy/Caddyfile` o `scripts/Caddyfile`).
+- La configuración activa del servidor web y proxy inverso (Caddy) está en `/etc/caddy/Caddyfile` (referencia en repositorio: `deploy/Caddyfile`).
 - Después de cambiar la configuración de Caddy:
   ```bash
   sudo -u caddy caddy validate --config /etc/caddy/Caddyfile && sudo systemctl restart caddy

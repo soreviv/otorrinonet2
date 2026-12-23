@@ -15,6 +15,6 @@ description: Push notifications al staff vía ntfy autoalojado — úsalo al toc
 
 ### Topic `otorrinonet-seguridad` (hallazgos de escaneos, no confundir con `otorrinonet-staff`)
 
-- Topic separado para alertas de `scripts/run-security-scans.sh` (rkhunter, chkrootkit, clamav) — ver skill de scripts de seguridad si existe, o directamente el script.
+- Topic separado para alertas de `scripts/seguridad/run-security-scans.sh` (rkhunter, chkrootkit, clamav) — ver skill de scripts de seguridad si existe, o directamente el script.
 - Usuario `security-scans` (solo escritura), token en `/etc/otorrinonet-security-scans.env` en el VPS (fuera del repo).
 - `dr-viveros` tiene lectura en este topic además del de `otorrinonet-staff` — mismo usuario, dos topics, misma app.

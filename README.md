@@ -212,7 +212,7 @@ src/e2e/
 
 ## Despliegue en Producción (PM2 + Caddy)
 
-Para un despliegue completo desde cero en un VPS nuevo con Ubuntu/Debian, consulta la guía detallada en [`docs/DESPLIEGUE_VPS_CADDY.md`](./docs/DESPLIEGUE_VPS_CADDY.md) o utiliza el script automatizado [`scripts/bootstrapcaddy.sh`](./scripts/bootstrapcaddy.sh).
+Para un despliegue completo desde cero en un VPS nuevo con Ubuntu/Debian, consulta la guía detallada en [`docs/DESPLIEGUE_VPS_CADDY.md`](./docs/DESPLIEGUE_VPS_CADDY.md) o utiliza el script automatizado [`scripts/servidor/bootstrapcaddy.sh`](./scripts/servidor/bootstrapcaddy.sh).
 
 ```bash
 # 1. Compilar el proyecto
