@@ -10,6 +10,8 @@ export interface NoteAddendum {
   authorName: string
   fecha: string
   firmaHash: string | null
+  /** false = el contenido cambió después de firmarse */
+  integro?: boolean | null
 }
 
 export interface NoteDiagnostico {
@@ -39,6 +41,8 @@ export interface EvolutionNote {
   signedAt: string | null
   firmaHash: string | null
   firmaUserId: string | null
+  /** false = el contenido cambió después de firmarse */
+  integro?: boolean | null
   addendums: NoteAddendum[]
   vitals?: {
     presionSistolica: number | null
@@ -90,6 +94,8 @@ export interface Prescription {
   signedAt: string | null
   signatureTimestamp: string | null
   firmaHash?: string | null
+  /** false = el contenido cambió después de firmarse */
+  integro?: boolean | null
   createdAt: string
   /** Diagnóstico médico (instruccionesGenerales en BD) */
   diagnosis?: string
@@ -123,6 +129,20 @@ export interface Prescription {
   doctorSignatureImageUrl?: string
 }
 
+export interface ConsentWitness {
+  name: string
+  signature: string
+}
+
+/** Lo que se captura en pantalla al firmar un consentimiento. Firmas: data URL PNG. */
+export interface ConsentSignatures {
+  signerName: string
+  /** Vacío si firma el propio paciente */
+  signerRelation: string
+  signature: string
+  witnesses: [ConsentWitness, ConsentWitness]
+}
+
 export interface ConsentForm {
   id: string
   patientId: string
@@ -133,7 +153,12 @@ export interface ConsentForm {
   patientSignatureData: string | null
   signedAt: string | null
   signatureMethod: SignatureMethod
-  emailSentAt?: string | null
+  signerName: string | null
+  signerRelation: string | null
+  witnesses: ConsentWitness[]
+  firmaHash: string | null
+  /** false = el contenido cambió después de firmarse */
+  integro?: boolean | null
   authorName: string
   createdAt: string
 }
@@ -170,8 +195,7 @@ export interface PrescriptionDetailProps {
 
 export interface ConsentFormDetailProps {
   consent: ConsentForm
-  onSignPresential?: (id: string, signatureData: string) => void
-  onSendEmail?: (id: string) => void
+  onSignPresential?: (id: string, data: ConsentSignatures) => Promise<void>
   onPrint?: (id: string) => void
   onBack?: () => void
 }

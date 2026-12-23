@@ -3,6 +3,7 @@
 import { prisma } from '@/lib/prisma'
 import { verifySession } from '@/lib/dal'
 import { getClinicConfigFromDB } from '@/lib/clinic-config'
+import { isAddendumIntact, isNoteIntact, isPrescriptionIntact } from '@/lib/document-seal'
 import type { EvolutionNote, Prescription, PrescriptionMedication } from '@/lib/notas-types'
 
 export interface VitalsRecord {
@@ -61,10 +62,7 @@ export async function getPatientEvolutionNotes(patientId: string): Promise<Evolu
         include: { cie10: { select: { descripcion: true } } },
         orderBy: { createdAt: 'asc' },
       },
-      vitals: {
-        orderBy: { createdAt: 'desc' },
-        take: 1,
-      },
+      vitals: { orderBy: { createdAt: 'desc' } }, // todos: el sello los cubre
     },
   })
 
@@ -102,12 +100,14 @@ export async function getPatientEvolutionNotes(patientId: string): Promise<Evolu
     signedAt: n.fechaFirma?.toISOString() ?? null,
     firmaHash: n.firmaHash ?? null,
     firmaUserId: n.firmaUserId,
+    integro: isNoteIntact(n),
     addendums: n.addendums.map(a => ({
       id: a.id,
       contenido: a.contenido,
       authorName: nameById.get(a.authorId ?? '') ?? 'Sistema',
       fecha: a.fecha.toISOString(),
       firmaHash: a.firmaHash,
+      integro: isAddendumIntact(a),
     })),
     vitals: n.vitals?.[0] || null,
     createdAt: n.fecha.toISOString(),
@@ -166,6 +166,7 @@ export async function getPatientPrescriptions(patientId: string): Promise<Prescr
       signedAt: first.fechaFirma?.toISOString() ?? null,
       signatureTimestamp: first.fechaFirma?.toISOString() ?? null,
       firmaHash: first.firmaHash ?? null,
+      integro: isPrescriptionIntact(rxRows),
       createdAt: first.createdAt.toISOString(),
     } as Prescription
   })

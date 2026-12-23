@@ -26,7 +26,7 @@ import { printConsent } from '@/lib/print-consent'
 import type { CLINIC_CONFIG } from '@/lib/clinic-config'
 import type {
   Prescription,
-  ConsentForm,
+  ConsentForm, ConsentSignatures,
   CurrentPatient,
   EvolutionNote,
   PrescriptionMedication,
@@ -173,7 +173,7 @@ export function NotasClient({
     const signatureData = rx.doctorSignatureImageUrl ?? ''
     const { firmaHash } = await signPrescriptionInDB(rx.id, signatureData || undefined)
     setPrescriptions(prev => [
-      { ...rx, status: 'firmada', signatureData, signedAt: nowCDMX(), signatureTimestamp: new Date().toISOString(), firmaHash },
+      { ...rx, status: 'firmada', signatureData, signedAt: nowCDMX(), signatureTimestamp: new Date().toISOString(), firmaHash, integro: true },
       ...prev,
     ])
     setSelectedRxId(rx.id)
@@ -186,7 +186,7 @@ export function NotasClient({
     setPrescriptions(prev =>
       prev.map(rx =>
         rx.id === id
-          ? { ...rx, status: 'firmada', signatureData, signedAt, signatureTimestamp: new Date().toISOString(), firmaHash }
+          ? { ...rx, status: 'firmada', signatureData, signedAt, signatureTimestamp: new Date().toISOString(), firmaHash, integro: true }
           : rx,
       ),
     )
@@ -199,18 +199,10 @@ export function NotasClient({
     setView('consent')
   }
 
-  async function handleSignConsent(id: string, signatureData: string) {
-    // Guardar antes de mostrarlo como firmado: si el servidor lo rechaza, sigue pendiente
-    await signConsentInDB(id)
-    setConsentForms(prev =>
-      prev.map(c =>
-        c.id === id ? { ...c, status: 'firmado-presencial', patientSignatureData: signatureData, signedAt: nowCDMX(), signatureMethod: 'presencial' } : c,
-      ),
-    )
-  }
-
-  function handleSendConsentEmail(id: string) {
-    setConsentForms(prev => prev.map(c => (c.id === id ? { ...c, emailSentAt: nowCDMX() } : c)))
+  async function handleSignConsent(id: string, data: ConsentSignatures) {
+    // Se muestra como firmado solo con lo que el servidor guardó
+    const signed = await signConsentInDB(id, data)
+    setConsentForms(prev => prev.map(c => (c.id === id ? signed : c)))
   }
 
   function printNoteById(id: string) {
@@ -289,7 +281,6 @@ export function NotasClient({
       <ConsentFormDetail
         consent={selectedConsent}
         onSignPresential={isMedico ? handleSignConsent : undefined}
-        onSendEmail={handleSendConsentEmail}
         onPrint={() => printConsent(selectedConsent, clinicConfig)}
         onBack={() => setView('list')}
       />

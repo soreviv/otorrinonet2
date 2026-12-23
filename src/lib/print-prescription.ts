@@ -325,10 +325,11 @@ export async function printPrescription(rx: Prescription): Promise<void> {
   </div>
 
   <!-- Timestamp firma electrónica -->
+  ${rx.integro === false ? `<div style="background:#fef2f2;border:1px solid #dc2626;color:#991b1b;padding:6px 10px;margin:8px 16px;font-weight:700;">⚠ ESTE DOCUMENTO CAMBIÓ DESPUÉS DE FIRMARSE. No es confiable.</div>` : ''}
   ${rx.signedAt ? `
   <div class="signed-ts">
     ✓ Firmada electrónicamente · ${new Date(rx.signedAt).toLocaleString('es-MX', { timeZone: 'America/Mexico_City', dateStyle: 'long', timeStyle: 'short' })}
-    ${rx.firmaHash ? `· SHA-256: <span style="color:#475569">${rx.firmaHash}</span>` : ''}
+    ${rx.firmaHash ? `· Sello: <span style="color:#475569">${rx.firmaHash}</span>` : ''}
   </div>` : `
   <div class="signed-ts" style="background:#fffbeb; border:1px solid #fde68a; color:#92400e;">
     ⚠ BORRADOR SIN FIRMA — este documento no es una receta válida hasta ser firmado electrónicamente por el médico.

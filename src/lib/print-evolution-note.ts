@@ -47,7 +47,7 @@ export function printEvolutionNote(note: EvolutionNote, cfg: ClinicConfig): void
           <div class="addendum">
             <div class="addendum-header">Adendum #${i + 1} · ${esc(a.authorName)} · ${fmtLong(a.fecha)}</div>
             <div class="addendum-body">${esc(a.contenido).replace(/\n/g, '<br/>')}</div>
-            ${a.firmaHash ? `<div class="hash">SHA-256: ${esc(a.firmaHash)}</div>` : ''}
+            ${a.firmaHash ? `<div class="hash">Sello: ${esc(a.firmaHash)}</div>` : ''}
           </div>`).join('')}
       </div>`
     : ''
@@ -205,13 +205,14 @@ ${note.diagnosticos.length ? `
 </div>` : ''}
 
 <!-- Firma electrónica -->
+${note.integro === false || note.addendums.some(a => a.integro === false) ? `<div style="background:#fef2f2;border:1px solid #dc2626;color:#991b1b;padding:6px 10px;margin:8px 16px;font-weight:700;">⚠ ESTE DOCUMENTO CAMBIÓ DESPUÉS DE FIRMARSE. No es confiable.</div>` : ''}
 ${note.signed && note.signedAt ? `
 <div style="padding: 10px 18px;">
   <div class="signed-banner">
     <strong>✓ Nota firmada electrónicamente</strong> —
     Firmada por <strong>${esc(note.authorName)}</strong> el <strong>${fmtLong(note.signedAt)}</strong>
     (zona horaria Ciudad de México). Conforme a NOM-004-SSA3-2012 y NOM-024-SSA3-2012.
-    ${note.firmaHash ? `<div class="hash">SHA-256: ${esc(note.firmaHash)}</div>` : ''}
+    ${note.firmaHash ? `<div class="hash">Sello: ${esc(note.firmaHash)}</div>` : ''}
   </div>
 </div>` : `
 <div class="draft-banner">

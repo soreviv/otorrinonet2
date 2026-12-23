@@ -5,6 +5,7 @@ import {
   ArrowLeft, FileSignature, Lock, Pencil, Plus, X, ShieldCheck,
   AlertTriangle, Clock, User as UserIcon, Save, Printer,
 } from 'lucide-react'
+import { IntegrityNotice } from './IntegrityNotice'
 import type { EvolutionNote, NoteDiagnostico } from '@/lib/notas-types'
 
 interface Props {
@@ -265,9 +266,10 @@ export function EvolutionNoteDetail({ note, canEdit, onBack, onSave, onSign, onA
                 <strong>{current.signedAt ? formatLegalCDMX(current.signedAt) : '—'}</strong>{' '}
                 (zona horaria Ciudad de México).
               </p>
+              <IntegrityNotice integro={current.integro} />
               {current.firmaHash && (
                 <p className="font-mono text-[10px] break-all opacity-80">
-                  SHA-256: {current.firmaHash}
+                  Sello: {current.firmaHash}
                 </p>
               )}
               <p className="opacity-80">
@@ -441,7 +443,7 @@ export function EvolutionNoteDetail({ note, canEdit, onBack, onSave, onSign, onA
                 <p>
                   Al firmar, esta nota quedará <strong>inalterable</strong>. Cualquier corrección
                   posterior deberá registrarse como adendum (NOM-004-SSA3-2012). Se generará un
-                  hash SHA-256 con sello de tiempo (NOM-151) que valida su autoría.
+                  sello interno con la fecha, el autor y todo el contenido, que permite detectar cambios.
                 </p>
               </div>
             </div>
@@ -537,6 +539,7 @@ export function EvolutionNoteDetail({ note, canEdit, onBack, onSave, onSign, onA
                     <p className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
                       {a.contenido}
                     </p>
+                    {a.integro === false && <IntegrityNotice integro={false} />}
                     {a.firmaHash && (
                       <p className="mt-2 text-[10px] font-mono text-slate-400 dark:text-slate-500 break-all">
                         Hash: {a.firmaHash}

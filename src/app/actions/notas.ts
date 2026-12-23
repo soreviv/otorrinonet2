@@ -5,9 +5,14 @@ import { prisma } from '@/lib/prisma'
 import { verifySession, requireMedico } from '@/lib/dal'
 import { getClinicConfigFromDB } from '@/lib/clinic-config'
 import { logAction } from '@/lib/audit'
-import { computeNoteSignatureHash, decrypt } from '@/lib/crypto'
+import { decrypt } from '@/lib/crypto'
+import {
+  sealNote, sealAddendum, sealPrescription, sealConsent,
+  isNoteIntact, isAddendumIntact, isPrescriptionIntact, isConsentIntact,
+  type MedicamentoSellable, type ConsentimientoSellable,
+} from '@/lib/document-seal'
 import { sendSignedPrescriptionEmail } from '@/lib/mailer'
-import type { EvolutionNote, NoteAddendum, NoteDiagnostico, Prescription, PrescriptionMedication, ConsentForm } from '@/lib/notas-types'
+import type { EvolutionNote, NoteAddendum, NoteDiagnostico, Prescription, PrescriptionMedication, ConsentForm, ConsentSignatures } from '@/lib/notas-types'
 
 // ─── Helpers de nombre de paciente ───────────────────────────────────────────
 
@@ -39,6 +44,7 @@ interface MedicalNoteRow {
 
 function mapAddendum(a: {
   id: string
+  noteId: string
   contenido: string
   authorId: string | null
   fecha: Date
@@ -50,6 +56,7 @@ function mapAddendum(a: {
     authorName,
     fecha: a.fecha.toISOString(),
     firmaHash: a.firmaHash,
+    integro: isAddendumIntact(a),
   }
 }
 
@@ -60,6 +67,7 @@ function mapEvolution(
   addendums: NoteAddendum[] = [],
   diagnosticos: NoteDiagnostico[] = [],
   vitals: EvolutionNote['vitals'] = null,
+  integro: boolean | null = null,
 ): EvolutionNote {
   return {
     id: n.id,
@@ -83,6 +91,7 @@ function mapEvolution(
     signedAt: n.fechaFirma?.toISOString() ?? null,
     firmaHash: n.firmaHash,
     firmaUserId: n.firmaUserId,
+    integro,
     addendums,
     createdAt: n.fecha.toISOString(),
   }
@@ -97,13 +106,7 @@ function calcAge(dob: Date, referenceDate: Date): number {
 }
 
 function mapPrescription(
-  rows: Array<{
-    id: string; recetaId: string; patientId: string;
-    medicamento: string; nombreComercial: string | null; presentacion: string | null;
-    dosis: string; frecuencia: string; duracion: string | null; indicaciones: string | null;
-    instruccionesGenerales: string | null; via: string | null; firmada: boolean; firmaHash: string | null;
-    firmaImagen: string | null; fechaFirma: Date | null; createdAt: Date
-  }>,
+  rows: Array<MedicamentoSellable & { firmada: boolean; firmaHash: string | null }>,
   patientName: string,
   clinicCfg: Record<string, unknown>,
   patientData?: {
@@ -161,6 +164,7 @@ function mapPrescription(
     signedAt: first.fechaFirma?.toISOString() ?? null,
     signatureTimestamp: first.fechaFirma?.toISOString() ?? null,
     firmaHash: first.firmaHash ?? null,
+    integro: isPrescriptionIntact(rows),
     createdAt: first.createdAt.toISOString(),
     diagnosis: first.instruccionesGenerales ?? undefined,
     patientBirthDate: patientData ? patientData.fechaNacimiento.toISOString() : undefined,
@@ -180,10 +184,8 @@ function mapPrescription(
   } as Prescription
 }
 
-function mapConsent(c: {
-  id: string; patientId: string; tipoConsentimiento: string; consentTexto: string | null;
-  aceptado: boolean; fechaAceptacion: Date | null; createdAt: Date;
-  signatureData: string | null; signatureMethod: string | null;
+function mapConsent(c: ConsentimientoSellable & {
+  aceptado: boolean; firmaHash: string | null
 }, patientName: string, authorName: string): ConsentForm {
   return {
     id: c.id,
@@ -197,7 +199,14 @@ function mapConsent(c: {
     patientSignatureData: c.signatureData ?? null,
     signedAt: c.fechaAceptacion?.toISOString() ?? null,
     signatureMethod: c.signatureMethod === 'correo' ? 'correo' : c.aceptado ? 'presencial' : null,
-    emailSentAt: null,
+    signerName: c.nombreFirmante,
+    signerRelation: c.parentescoRepresentante,
+    witnesses: [
+      { name: c.nombreTestigo1, signature: c.firmaTestigo1 },
+      { name: c.nombreTestigo2, signature: c.firmaTestigo2 },
+    ].flatMap(t => (t.name && t.signature ? [{ name: t.name, signature: t.signature }] : [])),
+    firmaHash: c.firmaHash,
+    integro: isConsentIntact(c),
     authorName,
     createdAt: c.createdAt.toISOString(),
   }
@@ -215,10 +224,7 @@ export async function getNotasData(patientId: string) {
       orderBy: { fecha: 'desc' },
       include: {
         medico: { select: { id: true, name: true } },
-        vitals: {
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-        },
+        vitals: { orderBy: { createdAt: 'desc' } }, // todos: el sello los cubre
         addendums: { orderBy: { fecha: 'asc' } },
         diagnoses: {
           include: { cie10: { select: { descripcion: true } } },
@@ -286,7 +292,7 @@ export async function getNotasData(patientId: string) {
         tipo: d.tipoDiagnostico,
       }))
       const v = n.vitals?.[0] || null
-      return mapEvolution(n, pName, n.medico?.name ?? session.name, addendums, diagnosticos, v)
+      return mapEvolution(n, pName, n.medico?.name ?? session.name, addendums, diagnosticos, v, isNoteIntact(n))
     }),
     prescriptions,
     consentForms: consents.map(c => mapConsent(c, pName, session.name)),
@@ -555,42 +561,37 @@ export async function signEvolutionNoteInDB(id: string): Promise<EvolutionNote> 
   const session = await verifySession()
   if (session.role !== 'medico') throw new Error('Solo el médico puede firmar notas.')
 
-  const existing = await prisma.medicalNote.findUnique({
-    where: { id },
-    select: { firmada: true, patientId: true },
-  })
-  if (!existing) throw new Error('Nota no encontrada.')
-  if (existing.firmada) throw new Error('Esta nota ya fue firmada.')
-
-  const isoTs = new Date().toISOString()
-  const hash = computeNoteSignatureHash(id, session.userId, isoTs)
-
-  const [patient, signed] = await Promise.all([
-    prisma.patient.findUnique({ where: { id: existing.patientId } }),
-    prisma.medicalNote.update({
+  const fechaFirma = new Date()
+  // Serializable: lo que se sella es exactamente lo que queda guardado
+  const { patient, signed, hash } = await prisma.$transaction(async tx => {
+    const nota = await tx.medicalNote.findUnique({
       where: { id },
-      data: { firmada: true, firmaHash: hash, fechaFirma: new Date(isoTs), firmaUserId: session.userId },
       include: {
+        patient: true,
         medico: { select: { name: true } },
         addendums: { orderBy: { fecha: 'asc' } },
         diagnoses: {
           include: { cie10: { select: { descripcion: true } } },
           orderBy: { createdAt: 'asc' },
         },
-        vitals: {
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-        },
+        vitals: { orderBy: { createdAt: 'desc' } },
       },
-    }),
-  ])
+    })
+    if (!nota) throw new Error('Nota no encontrada.')
+    if (nota.firmada) throw new Error('Esta nota ya fue firmada.')
+
+    const firma = { firmada: true, fechaFirma, firmaUserId: session.userId }
+    const hash = sealNote({ ...nota, ...firma })
+    await tx.medicalNote.update({ where: { id }, data: { ...firma, firmaHash: hash } })
+    return { patient: nota.patient, signed: { ...nota, ...firma, firmaHash: hash }, hash }
+  }, { isolationLevel: 'Serializable' })
 
   void logAction({
     action: 'firma',
     resource: 'medical_note',
     resourceId: id,
     userId: session.userId,
-    details: { firmaHash: hash, fechaFirma: isoTs },
+    details: { firmaHash: hash, fechaFirma: fechaFirma.toISOString() },
   })
 
   const pName = patient ? patientFullName(patient) : ''
@@ -607,30 +608,30 @@ export async function signEvolutionNoteInDB(id: string): Promise<EvolutionNote> 
   }))
   const v = signed.vitals?.[0] || null
 
-  return mapEvolution(signed, pName, signed.medico?.name ?? session.name, addendums, diagnosticos, v)
+  return mapEvolution(signed, pName, signed.medico?.name ?? session.name, addendums, diagnosticos, v, isNoteIntact(signed))
 }
 
 export async function signPrescriptionInDB(recetaId: string, firmaImagen?: string): Promise<{ firmaHash: string }> {
   const session = await verifySession()
   if (session.role !== 'medico') throw new Error('Solo el médico puede firmar recetas.')
 
-  const existing = await prisma.prescription.findFirst({ where: { recetaId }, select: { firmada: true } })
-  if (existing?.firmada) throw new Error('Esta receta ya fue firmada')
+  const fechaFirma = new Date()
+  const { rows, hash } = await prisma.$transaction(async tx => {
+    const rows = await tx.prescription.findMany({
+      where: { recetaId },
+      include: { patient: { select: { nombre: true, apellidoPaterno: true, apellidoMaterno: true, email: true } } },
+    })
+    if (!rows.length) throw new Error('Receta no encontrada.')
+    if (rows.some(r => r.firmada)) throw new Error('Esta receta ya fue firmada')
 
-  const isoTs = new Date().toISOString()
-  const hash = computeNoteSignatureHash(recetaId, session.userId, isoTs)
-
-  await prisma.prescription.updateMany({
-    where: { recetaId },
-    data: { firmada: true, firmaHash: hash, firmaImagen: firmaImagen ?? null, fechaFirma: new Date(isoTs), firmaUserId: session.userId },
-  })
+    const firma = { firmada: true, firmaImagen: firmaImagen ?? null, fechaFirma, firmaUserId: session.userId }
+    const hash = sealPrescription(rows.map(r => ({ ...r, ...firma })))
+    await tx.prescription.updateMany({ where: { recetaId }, data: { ...firma, firmaHash: hash } })
+    return { rows, hash }
+  }, { isolationLevel: 'Serializable' })
   void logAction({ action: 'firma', resource: 'prescription', resourceId: recetaId, userId: session.userId })
 
   // Fire-and-forget — email de receta firmada al paciente
-  const rows = await prisma.prescription.findMany({
-    where: { recetaId },
-    include: { patient: { select: { nombre: true, apellidoPaterno: true, apellidoMaterno: true, email: true } } },
-  })
   const first = rows[0]
   if (first?.patient.email) {
     const cfg = await getClinicConfigFromDB()
@@ -639,7 +640,7 @@ export async function signPrescriptionInDB(recetaId: string, firmaImagen?: strin
         patientName: patientFullName(first.patient),
         patientEmail: decrypt(first.patient.email),
         doctorName: cfg.doctorName,
-        fecha: isoTs.split('T')[0],
+        fecha: fechaFirma.toISOString().split('T')[0],
         prescriptionId: recetaId,
         firmaHash: hash,
         diagnostico: first.instruccionesGenerales ?? undefined,
@@ -659,17 +660,56 @@ export async function signPrescriptionInDB(recetaId: string, firmaImagen?: strin
   return { firmaHash: hash }
 }
 
-export async function signConsentInDB(id: string): Promise<void> {
+const FIRMA_PNG = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/
+const MAX_FIRMA = 300_000
+
+function validarFirma(firma: string, de: string): string {
+  if (typeof firma !== 'string' || firma.length > MAX_FIRMA || !FIRMA_PNG.test(firma)) {
+    throw new Error(`Falta la firma de ${de} o no es válida.`)
+  }
+  return firma
+}
+
+function validarNombre(nombre: string, de: string): string {
+  const limpio = typeof nombre === 'string' ? nombre.trim() : ''
+  if (limpio.length < 3 || limpio.length > 200) throw new Error(`Escribe el nombre completo de ${de}.`)
+  return limpio
+}
+
+export async function signConsentInDB(id: string, data: ConsentSignatures): Promise<ConsentForm> {
   const session = await verifySession()
   if (session.role !== 'medico') throw new Error('Solo el médico puede registrar la aceptación del consentimiento.')
 
-  const isoTs = new Date().toISOString()
+  const [t1, t2] = data.witnesses
+  const firma = {
+    aceptado: true,
+    fechaAceptacion: new Date(),
+    firmaUserId: session.userId,
+    signatureMethod: 'presencial',
+    nombreFirmante: validarNombre(data.signerName, 'quien firma'),
+    parentescoRepresentante: data.signerRelation.trim().slice(0, 100) || null,
+    signatureData: validarFirma(data.signature, 'el paciente o su representante'),
+    nombreTestigo1: validarNombre(t1.name, 'el primer testigo'),
+    firmaTestigo1: validarFirma(t1.signature, 'el primer testigo'),
+    nombreTestigo2: validarNombre(t2.name, 'el segundo testigo'),
+    firmaTestigo2: validarFirma(t2.signature, 'el segundo testigo'),
+  }
 
-  await prisma.patientConsent.update({
-    where: { id },
-    data: { aceptado: true, fechaAceptacion: new Date(isoTs) },
+  const { patient, ...signed } = await prisma.$transaction(async tx => {
+    const consent = await tx.patientConsent.findUnique({ where: { id }, include: { patient: true } })
+    if (!consent) throw new Error('Consentimiento no encontrado.')
+    if (consent.aceptado) throw new Error('Este consentimiento ya fue firmado.')
+
+    const firmaHash = sealConsent({ ...consent, ...firma })
+    await tx.patientConsent.update({ where: { id }, data: { ...firma, firmaHash } })
+    return { ...consent, ...firma, firmaHash }
+  }, { isolationLevel: 'Serializable' })
+
+  void logAction({
+    action: 'firma', resource: 'patient_consent', resourceId: id, userId: session.userId,
+    details: { firmaHash: signed.firmaHash },
   })
-  void logAction({ action: 'firma', resource: 'patient_consent', resourceId: id, userId: session.userId })
+  return mapConsent(signed, patientFullName(patient), session.name)
 }
 
 // ─── Adenda ───────────────────────────────────────────────────────────────────
@@ -691,18 +731,15 @@ export async function createAddendum(noteId: string, contenido: string): Promise
     throw new Error('Solo se pueden agregar adendums a notas firmadas. Edite la nota directamente.')
   }
 
-  const isoTs = new Date().toISOString()
-  const hash = computeNoteSignatureHash(`${noteId}:addendum:${randomUUID()}`, session.userId, isoTs)
-
-  const addendum = await prisma.medicalNoteAddendum.create({
-    data: {
-      noteId,
-      contenido: trimmed,
-      authorId: session.userId,
-      firmaHash: hash,
-      fecha: new Date(isoTs),
-    },
-  })
+  const datos = {
+    id: randomUUID(),
+    noteId,
+    contenido: trimmed,
+    authorId: session.userId,
+    fecha: new Date(),
+  }
+  const hash = sealAddendum(datos)
+  const addendum = await prisma.medicalNoteAddendum.create({ data: { ...datos, firmaHash: hash } })
 
   void logAction({
     action: 'creacion',

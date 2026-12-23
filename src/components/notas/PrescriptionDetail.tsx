@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import type { PrescriptionDetailProps } from '@/lib/notas-types'
+import { IntegrityNotice } from './IntegrityNotice'
 
 function formatDateTime(iso: string) {
   const d = new Date(iso)
@@ -314,6 +315,7 @@ export function PrescriptionDetail({
           <div className="px-5 py-4">
             {isSigned ? (
               <div className="space-y-3">
+                <IntegrityNotice integro={rx.integro} />
                 {rx.signatureData ? (
                   <div className="rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-800/50 p-3 flex justify-center">
                     {/* eslint-disable-next-line @next/next/no-img-element -- data URL base64 sin dimensiones fijas, no aplica optimización de next/image */}
@@ -327,7 +329,7 @@ export function PrescriptionDetail({
                 {rx.signedAt && (
                   <div className="rounded-lg bg-slate-50 dark:bg-slate-700/50 px-4 py-3 space-y-1">
                     <p className="text-[10px] uppercase tracking-wide text-slate-400 dark:text-slate-500 font-medium">
-                      Timestamp — Normatividad mexicana
+                      Fecha y hora de firma
                     </p>
                     <p className="text-xs font-mono text-slate-700 dark:text-slate-300">
                       {formatDateTime(rx.signedAt)}
@@ -399,7 +401,7 @@ export function PrescriptionDetail({
                   {signing ? 'Firmando…' : 'Firmar receta'}
                 </button>
                 <p className="text-[10px] text-slate-400 dark:text-slate-500 text-center">
-                  Al firmar, se genera un timestamp conforme a normatividad mexicana. La receta será inmutable.
+                  Al firmar, se guarda un sello interno con la fecha y todo el contenido. La receta ya no se podrá modificar.
                 </p>
               </div>
             )}

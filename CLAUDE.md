@@ -60,6 +60,7 @@ Sistema clínico para el consultorio de otorrinolaringología del **Dr. Alejandr
 | `src/lib/stripe-client.ts` | `stripePromise` para Stripe Elements en el browser |
 | `src/lib/giis-b015.ts` | Generador del archivo de intercambio GIIS-B015 (SIS-CEX) |
 | `src/lib/ntfy.ts` | `sendStaffPush()` — push notifications al staff vía ntfy autoalojado (fire-and-forget) |
+| `src/lib/document-seal.ts` | Sello de integridad (HMAC) de notas, recetas, adendums y consentimientos firmados. Todo campo clínico nuevo debe incluirse aquí. Depende de `ENCRYPTION_KEY`. No equivale a la constancia NOM-151 |
 | `src/lib/schemas/tienda.ts` | Schemas Zod para productos, pedidos y checkout |
 | `src/hooks/useCarrito.ts` | Hook de carrito (localStorage) |
 | `src/components/sitio-publico/PublicHeader.tsx` | Header compartido del sitio público |

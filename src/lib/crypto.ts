@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync } from 'crypto'
+import { createCipheriv, createDecipheriv, createHmac, randomBytes, scryptSync } from 'crypto'
 
 const algorithm = 'aes-256-gcm'
 
@@ -42,14 +42,13 @@ export function encrypt(text: string): string {
   return `${iv.toString('hex')}:${authTag}:${encrypted}`
 }
 
-export function computeNoteSignatureHash(
-  resourceId: string,
-  userId: string,
-  isoTimestamp: string,
-): string {
-  const secret = process.env.SESSION_SECRET ?? 'dev-secret-not-for-production'
-  const payload = `${resourceId}|${userId}|${isoTimestamp}|${secret}`
-  return createHash('sha256').update(payload).digest('hex')
+/**
+ * HMAC-SHA256 para sellar documentos (ver document-seal.ts). Usa una llave derivada de
+ * ENCRYPTION_KEY y no de SESSION_SECRET, para que renovar las sesiones no invalide los sellos.
+ */
+export function hmacDocumento(contenido: string): string {
+  const key = createHmac('sha256', getKey()).update('sello-documentos').digest()
+  return createHmac('sha256', key).update(contenido).digest('hex')
 }
 
 export function decrypt(data: string): string {

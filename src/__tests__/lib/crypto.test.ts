@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { encrypt, decrypt, computeNoteSignatureHash } from '@/lib/crypto'
+import { describe, it, expect, vi } from 'vitest'
+import { encrypt, decrypt, hmacDocumento } from '@/lib/crypto'
 
 describe('crypto - encrypt() / decrypt()', () => {
   it('hace round-trip de un texto simple', () => {
@@ -60,21 +60,18 @@ describe('crypto - encrypt() / decrypt()', () => {
   })
 })
 
-describe('crypto - computeNoteSignatureHash()', () => {
-  it('devuelve un hash SHA-256 en hex (64 caracteres)', () => {
-    const hash = computeNoteSignatureHash('note-1', 'user-1', '2026-07-19T00:00:00.000Z')
-    expect(hash).toMatch(/^[0-9a-f]{64}$/)
+describe('crypto - hmacDocumento()', () => {
+  it('devuelve 64 caracteres hex, es determinista y cambia con el contenido', () => {
+    expect(hmacDocumento('a')).toMatch(/^[0-9a-f]{64}$/)
+    expect(hmacDocumento('a')).toBe(hmacDocumento('a'))
+    expect(hmacDocumento('a')).not.toBe(hmacDocumento('b'))
   })
 
-  it('es determinista con las mismas entradas', () => {
-    const args: [string, string, string] = ['note-1', 'user-1', '2026-07-19T00:00:00.000Z']
-    expect(computeNoteSignatureHash(...args)).toBe(computeNoteSignatureHash(...args))
-  })
-
-  it('cambia si cambia cualquier entrada', () => {
-    const base = computeNoteSignatureHash('note-1', 'user-1', '2026-07-19T00:00:00.000Z')
-    expect(computeNoteSignatureHash('note-2', 'user-1', '2026-07-19T00:00:00.000Z')).not.toBe(base)
-    expect(computeNoteSignatureHash('note-1', 'user-2', '2026-07-19T00:00:00.000Z')).not.toBe(base)
-    expect(computeNoteSignatureHash('note-1', 'user-1', '2026-07-19T00:00:00.001Z')).not.toBe(base)
+  it('depende de la llave del servidor: no basta conocer el contenido', () => {
+    const base = hmacDocumento('a')
+    vi.stubEnv('ENCRYPTION_KEY', 'otra-llave')
+    vi.stubEnv('ENCRYPTION_KDF_SALT', 'otra-sal')
+    expect(hmacDocumento('a')).not.toBe(base)
+    vi.unstubAllEnvs()
   })
 })

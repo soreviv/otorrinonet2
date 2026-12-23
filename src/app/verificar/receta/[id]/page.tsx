@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { getClinicConfigFromDB } from '@/lib/clinic-config'
+import { isPrescriptionIntact } from '@/lib/document-seal'
 import { CheckCircle, XCircle, AlertTriangle, Pill, Calendar, User, FileText, Building2 } from 'lucide-react'
 
 interface Props {
@@ -42,8 +43,8 @@ export default async function VerificarRecetaPage({ params, searchParams }: Prop
   const firmada = first.firmada
   const firmaHash = first.firmaHash
 
-  // Verificar hash si se proporcionó
-  const hashValido = !hash || firmaHash === hash
+  // El sello del QR debe ser el registrado, y el contenido actual debe corresponder al sello
+  const hashValido = (!hash || firmaHash === hash) && isPrescriptionIntact(rows) === true
 
   return (
     <Page>
@@ -73,7 +74,7 @@ export default async function VerificarRecetaPage({ params, searchParams }: Prop
           <div className="bg-red-50 border border-red-200 rounded-2xl p-5 flex gap-4 items-start">
             <XCircle className="w-8 h-8 text-red-500 shrink-0 mt-0.5" />
             <div>
-              <p className="font-bold text-red-800 text-base">Hash no coincide</p>
+              <p className="font-bold text-red-800 text-base">El sello no coincide</p>
               <p className="text-sm text-red-700 mt-0.5">
                 La receta existe pero el código de verificación no coincide. Puede haber sido alterada.
               </p>
@@ -126,7 +127,7 @@ export default async function VerificarRecetaPage({ params, searchParams }: Prop
           )}
           {firmaHash && (
             <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-slate-400 mb-1">SHA-256</p>
+              <p className="text-xs font-semibold uppercase tracking-widest text-slate-400 mb-1">Sello</p>
               <p className="font-mono text-[10px] text-slate-500 break-all bg-slate-50 rounded-lg px-3 py-2">{firmaHash}</p>
             </div>
           )}

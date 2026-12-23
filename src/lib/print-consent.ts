@@ -30,10 +30,19 @@ export function printConsent(consent: ConsentForm, cfg: ClinicConfig): void {
   if (!win) return
 
   const isSigned = consent.status === 'firmado-presencial' || consent.status === 'firmado-correo'
-  const sigHtml =
-    isSigned && consent.patientSignatureData
-      ? `<img class="sig-img" src="${consent.patientSignatureData}" alt="Firma del paciente"/>`
+  const firma = (src?: string | null) =>
+    isSigned && src
+      ? `<img class="sig-img" src="${esc(src)}" alt="Firma"/>`
       : `<div class="sig-blank"></div>`
+  const testigo = (i: number) => {
+    const w = consent.witnesses[i]
+    return `<div class="sig-area">
+      ${firma(w?.signature)}
+      <div class="sig-line"></div>
+      <div class="sig-name">${w ? esc(w.name) : '&nbsp;'}</div>
+      <div class="sig-sub">Testigo</div>
+    </div>`
+  }
 
   const html = `<!DOCTYPE html>
 <html lang="es">
@@ -87,7 +96,7 @@ export function printConsent(consent: ConsentForm, cfg: ClinicConfig): void {
   .sig-name { font-weight: 700; font-size: 11px; color: #0c4a6e; margin-top: 4px; }
   .sig-sub { font-size: 9px; color: #64748b; margin-top: 1px; }
 
-  .signed-ts { margin: 12px 16px 0; font-size: 9px; color: #64748b; background: #f1f5f9; padding: 4px 8px; border-radius: 4px; }
+  .signed-ts { margin: 12px 16px 0; overflow-wrap: anywhere; font-size: 9px; color: #64748b; background: #f1f5f9; padding: 4px 8px; border-radius: 4px; }
 
   .footer { margin: 14px 16px 0; padding: 7px 10px; background: #f1f5f9; border-top: 1px solid #e2e8f0; font-size: 8px; color: #94a3b8; text-align: center; }
 
@@ -136,19 +145,19 @@ export function printConsent(consent: ConsentForm, cfg: ClinicConfig): void {
     ${renderBody(consent.consentText)}
   </div>
 
-  <div class="revocacion">
-    <h3>Revocación del consentimiento</h3>
-    <p>Por la presente, ANULO cualquier autorización plasmada en el presente documento, que queda sin efecto a partir del momento de la firma. Me han sido explicadas las repercusiones que, sobre la evolución de mi proceso, esta anulación pudiera derivar y, en consecuencia, las entiendo y asumo.</p>
-  </div>
-
-  <div class="place-date">Ciudad de México a _______ de ______________________ de 20____.</div>
+  ${consent.integro === false ? `<div style="background:#fef2f2;border:1px solid #dc2626;color:#991b1b;padding:6px 10px;margin:8px 16px;font-weight:700;">⚠ ESTE DOCUMENTO CAMBIÓ DESPUÉS DE FIRMARSE. No es confiable.</div>` : ''}
+  <div class="place-date">Ciudad de México a ${isSigned && consent.signedAt
+    ? new Date(consent.signedAt).toLocaleDateString('es-MX', { timeZone: 'America/Mexico_City', dateStyle: 'long' })
+    : '_______ de ______________________ de 20____'}.</div>
 
   <div class="signatures">
     <div class="sig-area">
-      ${sigHtml}
+      ${firma(consent.patientSignatureData)}
       <div class="sig-line"></div>
-      <div class="sig-name">${esc(consent.patientName)}</div>
-      <div class="sig-sub">Paciente ${consent.status === 'firmado-correo' ? '(firma por correo)' : '(o representante legal)'}</div>
+      <div class="sig-name">${esc(consent.signerName ?? consent.patientName)}</div>
+      <div class="sig-sub">${consent.signerRelation
+        ? `Representante legal (${esc(consent.signerRelation)})`
+        : isSigned ? 'Paciente' : 'Paciente (o representante legal)'}</div>
     </div>
     <div class="sig-area">
       <div class="sig-blank"></div>
@@ -159,28 +168,25 @@ export function printConsent(consent: ConsentForm, cfg: ClinicConfig): void {
   </div>
 
   <div class="signatures">
-    <div class="sig-area">
-      <div class="sig-blank"></div>
-      <div class="sig-line"></div>
-      <div class="sig-name">&nbsp;</div>
-      <div class="sig-sub">Testigo</div>
-    </div>
-    <div class="sig-area">
-      <div class="sig-blank"></div>
-      <div class="sig-line"></div>
-      <div class="sig-name">&nbsp;</div>
-      <div class="sig-sub">Testigo</div>
-    </div>
+    ${testigo(0)}
+    ${testigo(1)}
   </div>
 
   ${isSigned && consent.signedAt ? `
   <div class="signed-ts">
     ✓ Consentimiento firmado (${consent.signatureMethod === 'presencial' ? 'presencial' : 'correo electrónico'}) ·
     ${new Date(consent.signedAt).toLocaleString('es-MX', { timeZone: 'America/Mexico_City', dateStyle: 'long', timeStyle: 'short' })}
+    ${consent.firmaHash ? `· Sello: ${esc(consent.firmaHash)}` : ''}
   </div>` : `
   <div class="signed-ts" style="background:#fffbeb; border:1px solid #fde68a; color:#92400e;">
     ⚠ BORRADOR SIN FIRMA — este documento no es válido hasta registrar la firma del paciente o representante legal.
   </div>`}
+
+  <div class="revocacion">
+    <h3>Revocación del consentimiento — firmar solo si se desea anular</h3>
+    <p>Por la presente, ANULO cualquier autorización plasmada en el presente documento, que queda sin efecto a partir del momento de la firma. Me han sido explicadas las repercusiones que, sobre la evolución de mi proceso, esta anulación pudiera derivar y, en consecuencia, las entiendo y asumo.</p>
+    <p style="margin-top:26px">Fecha: ____________________ &nbsp;&nbsp; Nombre y firma: ______________________________________</p>
+  </div>
 
   <div class="footer">
     Documento elaborado conforme a la NOM-004-SSA3-2012 del expediente clínico · Uso exclusivo para el paciente indicado
