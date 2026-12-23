@@ -218,6 +218,10 @@ export function ConsentFormDetail({
                 </svg>
                 <p className="text-sm text-rose-700 dark:text-rose-400">El paciente ha rechazado este consentimiento.</p>
               </div>
+            ) : !onSignPresential ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400 text-center py-4">
+                Pendiente de firma. Solo el médico puede registrar la aceptación del paciente.
+              </p>
             ) : (
               <div className="space-y-4">
                 {emailSent && (

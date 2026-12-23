@@ -200,12 +200,13 @@ export function NotasClient({
   }
 
   async function handleSignConsent(id: string, signatureData: string) {
+    // Guardar antes de mostrarlo como firmado: si el servidor lo rechaza, sigue pendiente
+    await signConsentInDB(id)
     setConsentForms(prev =>
       prev.map(c =>
         c.id === id ? { ...c, status: 'firmado-presencial', patientSignatureData: signatureData, signedAt: nowCDMX(), signatureMethod: 'presencial' } : c,
       ),
     )
-    await signConsentInDB(id)
   }
 
   function handleSendConsentEmail(id: string) {
@@ -273,7 +274,7 @@ export function NotasClient({
     return (
       <PrescriptionDetail
         prescription={selectedRx}
-        onSign={handleSignPrescription}
+        onSign={isMedico ? handleSignPrescription : undefined}
         onPrint={async (id) => {
           const rx = prescriptions.find(r => r.id === id)
           if (rx) await printPrescription(rx)
@@ -287,7 +288,7 @@ export function NotasClient({
     return (
       <ConsentFormDetail
         consent={selectedConsent}
-        onSignPresential={handleSignConsent}
+        onSignPresential={isMedico ? handleSignConsent : undefined}
         onSendEmail={handleSendConsentEmail}
         onPrint={() => printConsent(selectedConsent, clinicConfig)}
         onBack={() => setView('list')}

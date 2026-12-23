@@ -345,6 +345,10 @@ export function PrescriptionDetail({
                   </div>
                 )}
               </div>
+            ) : !onSign ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400 text-center py-4">
+                Pendiente de firma. Solo el médico puede firmar la receta.
+              </p>
             ) : (
               <div className="space-y-4">
                 {hasPreconfiguredSignature ? (

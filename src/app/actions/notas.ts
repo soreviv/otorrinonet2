@@ -5,7 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { verifySession, requireMedico } from '@/lib/dal'
 import { getClinicConfigFromDB } from '@/lib/clinic-config'
 import { logAction } from '@/lib/audit'
-import { computeNoteSignatureHash } from '@/lib/crypto'
+import { computeNoteSignatureHash, decrypt } from '@/lib/crypto'
 import { sendSignedPrescriptionEmail } from '@/lib/mailer'
 import type { EvolutionNote, NoteAddendum, NoteDiagnostico, Prescription, PrescriptionMedication, ConsentForm } from '@/lib/notas-types'
 
@@ -612,6 +612,8 @@ export async function signEvolutionNoteInDB(id: string): Promise<EvolutionNote> 
 
 export async function signPrescriptionInDB(recetaId: string, firmaImagen?: string): Promise<{ firmaHash: string }> {
   const session = await verifySession()
+  if (session.role !== 'medico') throw new Error('Solo el médico puede firmar recetas.')
+
   const existing = await prisma.prescription.findFirst({ where: { recetaId }, select: { firmada: true } })
   if (existing?.firmada) throw new Error('Esta receta ya fue firmada')
 
@@ -635,7 +637,7 @@ export async function signPrescriptionInDB(recetaId: string, firmaImagen?: strin
     sendSignedPrescriptionEmail(
       {
         patientName: patientFullName(first.patient),
-        patientEmail: first.patient.email,
+        patientEmail: decrypt(first.patient.email),
         doctorName: cfg.doctorName,
         fecha: isoTs.split('T')[0],
         prescriptionId: recetaId,
@@ -659,6 +661,8 @@ export async function signPrescriptionInDB(recetaId: string, firmaImagen?: strin
 
 export async function signConsentInDB(id: string): Promise<void> {
   const session = await verifySession()
+  if (session.role !== 'medico') throw new Error('Solo el médico puede registrar la aceptación del consentimiento.')
+
   const isoTs = new Date().toISOString()
 
   await prisma.patientConsent.update({
