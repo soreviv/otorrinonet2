@@ -41,6 +41,8 @@ vi.mock('@/app/actions/configuracion', () => ({
 }))
 
 const mockPrisma = vi.hoisted(() => ({
+  $executeRaw: vi.fn(),
+  $transaction: vi.fn(),
   clinicConfig: {
     findUnique: vi.fn().mockResolvedValue({ appointmentDurationMin: 30 }),
   },
@@ -59,6 +61,7 @@ const mockPrisma = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }))
+mockPrisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(mockPrisma))
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 

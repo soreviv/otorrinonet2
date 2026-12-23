@@ -2,11 +2,17 @@
 
 import { prisma } from '@/lib/prisma'
 import { decrypt } from '@/lib/crypto'
+import { checkRateLimit, clearRateLimit, recordFailure } from '@/lib/rate-limit'
 import { generarCfdi, type DatosFiscales } from '@/lib/factura-com'
 import { TIPOS_CONSULTA } from '@/lib/cobros-data'
 
+/** Lo que el paciente escribe para identificarse. Se comprueba en CADA acción. */
+export interface CredencialesAutofactura {
+  expediente: string
+  email: string
+}
+
 export interface PacienteAutofactura {
-  id: string
   expedienteNumber: string
   nombre: string
   apellidoPaterno: string
@@ -32,39 +38,47 @@ export interface CobroPendiente {
   fecha: string
 }
 
-export async function buscarPacienteParaFactura(
-  expediente: string,
-  email: string,
-): Promise<{ ok: true; paciente: PacienteAutofactura } | { ok: false; error: string }> {
-  if (!expediente.trim() || !email.trim()) {
-    return { ok: false, error: 'Ingresa número de expediente y correo' }
-  }
+// Un solo mensaje para todo: no revela si el expediente existe ni si está bloqueado.
+const NO_COINCIDE =
+  'Los datos no coinciden con ningún expediente. Revísalos; tras varios intentos hay que esperar 30 minutos.'
+
+/** Estas acciones son públicas: nunca confiar en un id de paciente enviado por el navegador. */
+async function identificarPaciente(cred: CredencialesAutofactura) {
+  const expediente = typeof cred?.expediente === 'string' ? cred.expediente.trim() : ''
+  const email = typeof cred?.email === 'string' ? cred.email.trim().toLowerCase() : ''
+  if (!expediente || !email) return null
 
   const patient = await prisma.patient.findFirst({
-    where: {
-      expedienteNumber: { equals: expediente.trim(), mode: 'insensitive' },
-      status: 'activo',
-    },
+    where: { expedienteNumber: { equals: expediente, mode: 'insensitive' }, status: 'activo' },
   })
+  if (!patient) return null
 
-  if (!patient) {
-    return { ok: false, error: 'Expediente no encontrado' }
-  }
+  const rlKey = `autofactura:${patient.id}`
+  if (checkRateLimit(rlKey).blocked) return null
 
-  const emailDecrypted = patient.email ? decrypt(patient.email) : ''
-  if (emailDecrypted.toLowerCase() !== email.trim().toLowerCase()) {
-    return { ok: false, error: 'El correo no coincide con el expediente' }
+  const registrado = patient.email ? decrypt(patient.email).trim().toLowerCase() : ''
+  if (!registrado || registrado !== email) {
+    recordFailure(rlKey)
+    return null
   }
+  clearRateLimit(rlKey)
+  return { ...patient, email: registrado }
+}
+
+export async function buscarPacienteParaFactura(
+  cred: CredencialesAutofactura,
+): Promise<{ ok: true; paciente: PacienteAutofactura } | { ok: false; error: string }> {
+  const patient = await identificarPaciente(cred)
+  if (!patient) return { ok: false, error: NO_COINCIDE }
 
   return {
     ok: true,
     paciente: {
-      id: patient.id,
       expedienteNumber: patient.expedienteNumber,
       nombre: patient.nombre,
       apellidoPaterno: patient.apellidoPaterno,
       apellidoMaterno: patient.apellidoMaterno,
-      email: emailDecrypted,
+      email: patient.email,
       datosFiscales: {
         rfc: patient.rfc,
         razonSocialFiscal: patient.razonSocialFiscal,
@@ -76,7 +90,10 @@ export async function buscarPacienteParaFactura(
   }
 }
 
-export async function getCobrosFacturables(patientId: string): Promise<CobroPendiente[]> {
+export async function getCobrosFacturables(cred: CredencialesAutofactura): Promise<CobroPendiente[]> {
+  const patient = await identificarPaciente(cred)
+  if (!patient) return []
+
   const now = new Date()
   const inicioMes = new Date(now.getFullYear(), now.getMonth(), 1)
 
@@ -84,7 +101,7 @@ export async function getCobrosFacturables(patientId: string): Promise<CobroPend
     where: {
       facturado: false,
       cobradoAt: { gte: inicioMes },
-      appointment: { patientId },
+      appointment: { patientId: patient.id },
     },
     include: { appointment: { select: { scheduledAt: true } } },
     orderBy: { cobradoAt: 'desc' },
@@ -109,9 +126,12 @@ export async function getCobrosFacturables(patientId: string): Promise<CobroPend
 }
 
 export async function guardarDatosFiscales(
-  patientId: string,
+  cred: CredencialesAutofactura,
   datos: DatosFiscales,
 ): Promise<{ ok: boolean; error?: string }> {
+  const patient = await identificarPaciente(cred)
+  if (!patient) return { ok: false, error: NO_COINCIDE }
+
   const rfcRegex = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/i
   if (!rfcRegex.test(datos.rfc)) {
     return { ok: false, error: 'RFC inválido' }
@@ -125,7 +145,7 @@ export async function guardarDatosFiscales(
 
   try {
     await prisma.patient.update({
-      where: { id: patientId },
+      where: { id: patient.id },
       data: {
         rfc: datos.rfc.toUpperCase(),
         razonSocialFiscal: datos.razonSocial.trim(),
@@ -142,30 +162,27 @@ export async function guardarDatosFiscales(
 
 export async function emitirCfdi(
   cobroId: string,
-  patientId: string,
+  cred: CredencialesAutofactura,
 ): Promise<{ ok: boolean; uuid?: string; pdfUrl?: string; error?: string }> {
-  const [cobro, patient] = await Promise.all([
-    prisma.cobro.findUnique({
-      where: { id: cobroId },
-      include: { appointment: { select: { scheduledAt: true, patientId: true } } },
-    }),
-    prisma.patient.findUnique({ where: { id: patientId } }),
-  ])
+  const patient = await identificarPaciente(cred)
+  if (!patient) return { ok: false, error: NO_COINCIDE }
 
-  if (!cobro || cobro.appointment.patientId !== patientId) {
+  const cobro = await prisma.cobro.findUnique({
+    where: { id: cobroId },
+    include: { appointment: { select: { scheduledAt: true, patientId: true } } },
+  })
+  if (!cobro || cobro.appointment.patientId !== patient.id) {
     return { ok: false, error: 'Cobro no encontrado' }
   }
   if (cobro.facturado) {
     return { ok: false, error: 'Este cobro ya fue facturado' }
   }
-  if (!patient?.rfc || !patient.regimenFiscal || !patient.cpFiscal) {
+  if (!patient.rfc || !patient.regimenFiscal || !patient.cpFiscal) {
     return { ok: false, error: 'Datos fiscales incompletos' }
   }
 
   const tipoConfig = TIPOS_CONSULTA.find(t => t.value === cobro.tipoConsulta)
   const descripcion = `Honorarios médicos — ${tipoConfig?.label ?? cobro.tipoConsulta} — ORL`
-
-  const emailPaciente = patient.email ? decrypt(patient.email) : ''
 
   try {
     const cfdi = await generarCfdi(
@@ -178,7 +195,7 @@ export async function emitirCfdi(
       },
       { descripcion, montoTotal: cobro.montoTotal },
       cobro.metodoPago,
-      emailPaciente,
+      patient.email,
     )
 
     await prisma.cobro.update({

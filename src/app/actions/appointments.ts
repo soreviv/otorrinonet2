@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { fromZonedTime, formatInTimeZone } from 'date-fns-tz'
 import { verifyTurnstileToken } from '@/lib/turnstile'
 import { prisma } from '@/lib/prisma'
+import type { Prisma } from '@/generated/prisma'
 import { getClinicConfigFromDB } from '@/lib/clinic-config'
 import { encrypt } from '@/lib/crypto'
 import { findExistingPatient } from '@/lib/patient-matching'
@@ -20,6 +21,39 @@ import {
 import { sendStaffPush } from '@/lib/ntfy'
 
 const CDMX = 'America/Mexico_City'
+
+const HORARIO_OCUPADO = 'Ese horario ya no está disponible. Por favor elige otro.'
+
+type Tx = Prisma.TransactionClient
+
+async function horarioOcupado(db: Tx, inicio: Date, durationMs: number, exceptoId?: string): Promise<boolean> {
+  const cita = await db.appointment.findFirst({
+    where: {
+      scheduledAt: {
+        gte: new Date(inicio.getTime() - durationMs + 1),
+        lte: new Date(inicio.getTime() + durationMs - 1),
+      },
+      status: { in: ['pendiente', 'confirmada'] },
+      ...(exceptoId ? { id: { not: exceptoId } } : {}),
+    },
+  })
+  return cita !== null
+}
+
+/**
+ * Comprueba y guarda bajo un candado de PostgreSQL, para que dos personas que piden
+ * el mismo horario a la vez no lo obtengan ambas. Devuelve false si está ocupado.
+ */
+async function guardarSiLibre(
+  inicio: Date, durationMs: number, guardar: (tx: Tx) => Promise<unknown>, exceptoId?: string,
+): Promise<boolean> {
+  return prisma.$transaction(async tx => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('agenda-citas'))`
+    if (await horarioOcupado(tx, inicio, durationMs, exceptoId)) return false
+    await guardar(tx)
+    return true
+  })
+}
 
 const AppointmentPayloadSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida'),
@@ -51,6 +85,7 @@ export async function submitAppointmentRequest(
   // 3. Fecha no en el pasado (zona horaria CDMX, margen de 30 min)
   const scheduledAt = fromZonedTime(`${data.date}T${data.time}`, CDMX)
   const now = new Date()
+  if (Number.isNaN(scheduledAt.getTime())) return { ok: false, error: 'Fecha u hora inválida.' }
   if (scheduledAt.getTime() < now.getTime() - 30 * 60 * 1000) {
     return { ok: false, error: 'No es posible agendar citas en el pasado.' }
   }
@@ -68,16 +103,8 @@ export async function submitAppointmentRequest(
 
   // 5. Sin solapamiento — una cita ocupa appointmentDurationMin minutos
   const durationMs = (clinicRow?.appointmentDurationMin ?? 30) * 60 * 1000
-  const windowStart = new Date(scheduledAt.getTime() - durationMs + 1)
-  const windowEnd   = new Date(scheduledAt.getTime() + durationMs - 1)
-  const slotTaken = await prisma.appointment.findFirst({
-    where: {
-      scheduledAt: { gte: windowStart, lte: windowEnd },
-      status: { in: ['pendiente', 'confirmada'] },
-    },
-  })
-  if (slotTaken) {
-    return { ok: false, error: 'Ese horario ya no está disponible. Por favor elige otro.' }
+  if (await horarioOcupado(prisma, scheduledAt, durationMs)) {
+    return { ok: false, error: HORARIO_OCUPADO }
   }
 
   // 6. Crear o reutilizar expediente del paciente
@@ -85,7 +112,7 @@ export async function submitAppointmentRequest(
 
   // 7. Crear cita
   const actionToken = randomUUID()
-  await prisma.appointment.create({
+  const guardada = await guardarSiLibre(scheduledAt, durationMs, tx => tx.appointment.create({
     data: {
       scheduledAt,
       status: 'pendiente',
@@ -98,7 +125,8 @@ export async function submitAppointmentRequest(
       actionToken,
       patientId,
     },
-  })
+  }))
+  if (!guardada) return { ok: false, error: HORARIO_OCUPADO }
 
   // Fire-and-forget — los errores de email no bloquean la respuesta al paciente
   const emailData: AppointmentEmailData = {
@@ -195,6 +223,7 @@ export async function rescheduleAppointmentByToken(
   if (appointment.status === 'cancelada') return { ok: false, error: 'Esta cita ya fue cancelada.' }
 
   const newScheduledAt = fromZonedTime(`${newDate}T${newTime}`, CDMX)
+  if (Number.isNaN(newScheduledAt.getTime())) return { ok: false, error: 'Fecha u hora inválida.' }
   if (newScheduledAt.getTime() < Date.now() - 30 * 60 * 1000) {
     return { ok: false, error: 'No es posible agendar citas en el pasado.' }
   }
@@ -208,25 +237,13 @@ export async function rescheduleAppointmentByToken(
   }
 
   const durationMs   = (clinicRow?.appointmentDurationMin ?? 30) * 60 * 1000
-  const windowStart  = new Date(newScheduledAt.getTime() - durationMs + 1)
-  const windowEnd    = new Date(newScheduledAt.getTime() + durationMs - 1)
-  const slotTaken = await prisma.appointment.findFirst({
-    where: {
-      scheduledAt: { gte: windowStart, lte: windowEnd },
-      status: { in: ['pendiente', 'confirmada'] },
-      id: { not: appointment.id },
-    },
-  })
-  if (slotTaken) {
-    return { ok: false, error: 'Ese horario ya no está disponible. Por favor elige otro.' }
-  }
-
   const cfg = await getClinicConfigFromDB()
 
-  await prisma.appointment.update({
+  const guardada = await guardarSiLibre(newScheduledAt, durationMs, tx => tx.appointment.update({
     where: { id: appointment.id },
     data: { scheduledAt: newScheduledAt, status: 'pendiente', patientConfirmed: false },
-  })
+  }), appointment.id)
+  if (!guardada) return { ok: false, error: HORARIO_OCUPADO }
 
   if (appointment.patientEmail && appointment.patientName) {
     const emailData: AppointmentEmailData = {

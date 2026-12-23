@@ -6,10 +6,15 @@ import { buildGiisFile, giisFilename, noteToGiisRow } from '@/lib/giis-b015'
 import { decrypt } from '@/lib/crypto'
 
 export async function GET(req: NextRequest) {
+  let role: string
   try {
-    await verifySession()
+    role = (await verifySession()).role
   } catch {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+  }
+  // El archivo contiene nombre, CURP y diagnósticos de todos los pacientes del mes
+  if (role !== 'medico') {
+    return NextResponse.json({ error: 'Solo el médico puede descargar este archivo.' }, { status: 403 })
   }
 
   const mesParam = req.nextUrl.searchParams.get('mes') // YYYY-MM

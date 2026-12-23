@@ -60,9 +60,9 @@ function StepBuscar({ onEncontrado }: {
   function handleBuscar() {
     setError('')
     startTransition(async () => {
-      const res = await buscarPacienteParaFactura(expediente, email)
+      const res = await buscarPacienteParaFactura({ expediente, email })
       if (!res.ok) { setError(res.error); return }
-      const cobros = await getCobrosFacturables(res.paciente.id)
+      const cobros = await getCobrosFacturables({ expediente, email })
       onEncontrado(res.paciente, cobros)
     })
   }
@@ -140,12 +140,13 @@ function StepFacturar({
     if (!cobroSelId) { setError('Selecciona una consulta'); return }
     setError('')
     startTransition(async () => {
-      const guardado = await guardarDatosFiscales(paciente.id, {
+      const cred = { expediente: paciente.expedienteNumber, email: paciente.email }
+      const guardado = await guardarDatosFiscales(cred, {
         rfc, razonSocial, regimenFiscal: regimen, cpFiscal: cp, usoCfdi,
       })
       if (!guardado.ok) { setError(guardado.error ?? 'Error al guardar datos fiscales'); return }
 
-      const res = await emitirCfdi(cobroSelId, paciente.id)
+      const res = await emitirCfdi(cobroSelId, cred)
       if (!res.ok) { setError(res.error ?? 'Error al generar CFDI'); return }
       onFacturada(res.uuid ?? '')
     })

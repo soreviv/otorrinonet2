@@ -11,14 +11,15 @@ export const verifySession = cache(async (): Promise<SessionPayload> => {
 
   const user = await prisma.staffUser.findUnique({
     where: { id: session.userId },
-    select: { sessionVersion: true, activo: true },
+    select: { sessionVersion: true, activo: true, role: true },
   })
 
   if (!user || !user.activo || user.sessionVersion !== session.sessionVersion) {
     redirect('/login')
   }
 
-  return session
+  // El rol se toma de la BD: si cambia, aplica de inmediato y no al vencer la cookie
+  return { ...session, role: user.role as SessionPayload['role'] }
 })
 
 export const requireMedico = cache(async (): Promise<SessionPayload> => {

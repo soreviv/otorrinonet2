@@ -235,7 +235,18 @@ export async function updateStaffUser(userId: string, data: {
   const session = await verifySession()
   if (session.role !== 'medico' && session.userId !== userId) throw new Error('Sin autorización')
 
-  await prisma.staffUser.update({ where: { id: userId }, data })
+  // Lista explícita: el navegador puede mandar campos extra (role, passwordHash…)
+  await prisma.staffUser.update({
+    where: { id: userId },
+    data: {
+      name: data.name,
+      especialidad: data.especialidad,
+      cedula: data.cedula,
+      cedulaEspecialidad: data.cedulaEspecialidad,
+      universidad: data.universidad,
+      logoUniversidadUrl: data.logoUniversidadUrl,
+    },
+  })
   void logAction({ action: 'modificacion', resource: 'staff_user', resourceId: userId, userId: session.userId })
 }
 

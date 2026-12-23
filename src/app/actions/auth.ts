@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation'
 import { randomBytes, createHash } from 'node:crypto'
 import bcrypt from 'bcryptjs'
-import { generateSecret, generateURI, verifySync } from 'otplib'
+import { generateSecret, generateURI } from 'otplib'
 import { prisma } from '@/lib/prisma'
 import {
   createSession,
@@ -17,6 +17,7 @@ import { sendPasswordResetEmail, sendRecoveryCodeUsedEmail } from '@/lib/mailer'
 import { sendStaffPush } from '@/lib/ntfy'
 import { looksLikeRecoveryCode } from '@/lib/recovery-codes'
 import { issueRecoveryCodes, consumeRecoveryCode, countRemainingRecoveryCodes } from '@/lib/recovery-codes-store'
+import { isTotpValid } from '@/lib/totp'
 import { getClinicConfigFromDB } from '@/lib/clinic-config'
 import { checkRateLimit, recordFailure, clearRateLimit } from '@/lib/rate-limit'
 
@@ -103,7 +104,7 @@ export async function confirmSetup2faAction(_prev: Setup2faResult | null, formDa
   const user = await prisma.staffUser.findUnique({ where: { id: pending.userId } })
   if (!user?.totpSecret) return { error: 'Error de configuración. Intenta de nuevo.' }
 
-  const valid = verifySync({ token: code, secret: user.totpSecret })
+  const valid = isTotpValid(code, user.totpSecret)
   if (!valid) {
     recordFailure(rlKey)
     return { error: 'Código incorrecto. Intenta de nuevo.' }
@@ -144,7 +145,7 @@ export async function verify2faAction(_prev: Verify2faResult | null, formData: F
   const isRecovery = looksLikeRecoveryCode(code)
   const valid = isRecovery
     ? await consumeRecoveryCode(user.id, code)
-    : verifySync({ token: code, secret: user.totpSecret })
+    : isTotpValid(code, user.totpSecret)
 
   if (!valid) {
     recordFailure(rlKey)

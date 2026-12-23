@@ -323,6 +323,7 @@ export async function createEvolutionNote(
   },
 ): Promise<EvolutionNote> {
   const session = await verifySession()
+  if (session.role !== 'medico') throw new Error('Solo el médico puede crear notas.')
 
   const [patient, note] = await Promise.all([
     prisma.patient.findUnique({ where: { id: patientId } }),
@@ -538,6 +539,7 @@ export async function createConsentForm(
   data: { type: string; content: string },
 ): Promise<ConsentForm> {
   const session = await verifySession()
+  if (session.role !== 'medico') throw new Error('Solo el médico puede crear consentimientos.')
 
   const [patient, consent] = await Promise.all([
     prisma.patient.findUnique({ where: { id: patientId } }),

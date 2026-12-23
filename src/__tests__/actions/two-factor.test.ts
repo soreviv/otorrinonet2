@@ -97,7 +97,7 @@ beforeEach(() => {
 describe('confirmSetup2faAction', () => {
   it('al activar 2FA devuelve los códigos de respaldo para mostrarlos una vez', async () => {
     mockPrisma.staffUser.findUnique.mockResolvedValue({ ...user, totpEnabled: false })
-    vi.mocked(verifySync).mockReturnValue(true as never)
+    vi.mocked(verifySync).mockReturnValue({ valid: true } as never)
 
     const res = await confirmSetup2faAction(null, fd('123456'))
 
@@ -107,7 +107,7 @@ describe('confirmSetup2faAction', () => {
   })
 
   it('código TOTP incorrecto: no crea códigos y cuenta el fallo', async () => {
-    vi.mocked(verifySync).mockReturnValue(false as never)
+    vi.mocked(verifySync).mockReturnValue({ valid: false } as never)
 
     const res = await confirmSetup2faAction(null, fd('000000'))
 
@@ -121,7 +121,7 @@ describe('confirmSetup2faAction', () => {
 
 describe('verify2faAction', () => {
   it('entra con el código TOTP de la app', async () => {
-    vi.mocked(verifySync).mockReturnValue(true as never)
+    vi.mocked(verifySync).mockReturnValue({ valid: true } as never)
 
     const res = await verify2faAction(null, fd('123456'))
 
@@ -155,7 +155,7 @@ describe('verify2faAction', () => {
 
   it('bloquea tras demasiados intentos, aunque el código sea correcto', async () => {
     vi.mocked(checkRateLimit).mockReturnValue({ blocked: true })
-    vi.mocked(verifySync).mockReturnValue(true as never)
+    vi.mocked(verifySync).mockReturnValue({ valid: true } as never)
 
     const res = await verify2faAction(null, fd('123456'))
 
