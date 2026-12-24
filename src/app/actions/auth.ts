@@ -77,7 +77,9 @@ export async function getSetup2faData(): Promise<{ secret: string; otpauth: stri
   if (!pending) return null
 
   const user = await prisma.staffUser.findUnique({ where: { id: pending.userId } })
-  if (!user) return null
+  // Con el 2FA ya activo nunca se entrega la clave: quien solo tenga la contraseña
+  // podría leerla aquí y saltarse el segundo paso.
+  if (!user || user.totpEnabled) return null
 
   // Reuse stored secret if exists (user may refresh page)
   const secret = user.totpSecret ?? generateSecret()
@@ -103,6 +105,7 @@ export async function confirmSetup2faAction(_prev: Setup2faResult | null, formDa
 
   const user = await prisma.staffUser.findUnique({ where: { id: pending.userId } })
   if (!user?.totpSecret) return { error: 'Error de configuración. Intenta de nuevo.' }
+  if (user.totpEnabled) return { error: 'El 2FA ya está activo. Inicia sesión de nuevo.' }
 
   const valid = isTotpValid(code, user.totpSecret)
   if (!valid) {

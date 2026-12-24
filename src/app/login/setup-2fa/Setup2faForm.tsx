@@ -7,14 +7,16 @@ import QRCode from 'qrcode'
 import { confirmSetup2faAction } from '@/app/actions/auth'
 import { RecoveryCodesList } from '@/components/seguridad/RecoveryCodesList'
 
-export function Setup2faForm({ otpauth, secret, email }: { otpauth: string; secret: string; email: string }) {
+export function Setup2faForm({ setup, email }: { setup: { otpauth: string; secret: string } | null; email: string }) {
   const router = useRouter()
+  const otpauth = setup?.otpauth
   const [state, action, pending] = useActionState(confirmSetup2faAction, null)
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null)
   const [showSecret, setShowSecret] = useState(false)
   const [savedCodes, setSavedCodes] = useState(false)
 
   useEffect(() => {
+    if (!otpauth) return
     QRCode.toDataURL(otpauth, { width: 180, margin: 1 }).then(setQrDataUrl)
   }, [otpauth])
 
@@ -45,6 +47,22 @@ export function Setup2faForm({ otpauth, secret, email }: { otpauth: string; secr
     )
   }
 
+  // Sesión ya abierta y sin códigos que mostrar (p. ej. se recargó la página).
+  if (!setup) {
+    return (
+      <div className="w-full space-y-4 text-sm text-slate-600">
+        <p>Tu 2FA ya está activo. Si no guardaste tus códigos de respaldo, genera otros en «Seguridad de mi cuenta».</p>
+        <button
+          type="button"
+          onClick={() => router.replace('/staff/seguridad')}
+          className="w-full rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold py-2.5 transition-colors"
+        >
+          Ir a Seguridad de mi cuenta
+        </button>
+      </div>
+    )
+  }
+
   return (
     <div className="w-full space-y-5">
       {/* QR Code */}
@@ -63,7 +81,7 @@ export function Setup2faForm({ otpauth, secret, email }: { otpauth: string; secr
         </button>
         {showSecret && (
           <code className="text-xs font-mono bg-slate-100 px-3 py-1.5 rounded-lg text-slate-700 break-all text-center">
-            {secret}
+            {setup.secret}
           </code>
         )}
       </div>

@@ -107,6 +107,7 @@ describe('confirmSetup2faAction', () => {
   })
 
   it('código TOTP incorrecto: no crea códigos y cuenta el fallo', async () => {
+    mockPrisma.staffUser.findUnique.mockResolvedValue({ ...user, totpEnabled: false })
     vi.mocked(verifySync).mockReturnValue({ valid: false } as never)
 
     const res = await confirmSetup2faAction(null, fd('000000'))
