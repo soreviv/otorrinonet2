@@ -134,7 +134,7 @@ function EstablecimientoTab({
         <div className="mt-6 pt-6 border-t border-slate-100 dark:border-slate-800">
           <LogoUploader
             label="Logo del consultorio"
-            helper="Aparecerá en el encabezado de las recetas e impresos del consultorio."
+            helper="Aparecerá en el encabezado de recetas, notas, consentimientos y órdenes de estudios."
             value={form.clinicLogoUrl}
             onChange={(v) => set('clinicLogoUrl', v)}
           />
@@ -178,22 +178,32 @@ function MedicoTab({
               <input className={`${INPUT} pl-9 font-mono`} placeholder="Núm. cédula de especialidad" value={form.doctorSpecialtyLicense} onChange={e => set('doctorSpecialtyLicense', e.target.value)} data-testid="input-doctor-specialty-license" />
             </div>
           </Field>
-          <div className="sm:col-span-2">
-            <Field label="Universidad">
-              <div className="relative">
-                <GraduationCap className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" strokeWidth={1.75} />
-                <input className={`${INPUT} pl-9`} placeholder="Ej. Universidad Nacional Autónoma de México" value={form.doctorUniversity} onChange={e => set('doctorUniversity', e.target.value)} data-testid="input-doctor-university" />
-              </div>
-            </Field>
-          </div>
+          <Field label="Universidad de licenciatura">
+            <div className="relative">
+              <GraduationCap className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" strokeWidth={1.75} />
+              <input className={`${INPUT} pl-9`} placeholder="Nombre de la universidad" value={form.doctorUniversity} onChange={e => set('doctorUniversity', e.target.value)} data-testid="input-doctor-university" />
+            </div>
+          </Field>
+          <Field label="Universidad de especialidad">
+            <div className="relative">
+              <GraduationCap className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" strokeWidth={1.75} />
+              <input className={`${INPUT} pl-9`} placeholder="Nombre de la universidad" value={form.doctorSpecialtyUniversity} onChange={e => set('doctorSpecialtyUniversity', e.target.value)} data-testid="input-doctor-specialty-university" />
+            </div>
+          </Field>
         </div>
 
         <div className="mt-6 pt-6 border-t border-slate-100 dark:border-slate-800 space-y-6">
           <LogoUploader
-            label="Escudo de la universidad"
-            helper="Se imprimirá junto a las cédulas profesionales en las recetas."
+            label="Escudo de la universidad de licenciatura"
+            helper="Se imprimirá junto a tu nombre, solo en las recetas."
             value={form.doctorUniversityLogoUrl}
             onChange={(v) => set('doctorUniversityLogoUrl', v)}
+          />
+          <LogoUploader
+            label="Escudo de la universidad de especialidad"
+            helper="Se imprimirá junto al escudo de licenciatura, solo en las recetas."
+            value={form.doctorSpecialtyUniversityLogoUrl}
+            onChange={(v) => set('doctorSpecialtyUniversityLogoUrl', v)}
           />
           <LogoUploader
             label="Firma del médico"

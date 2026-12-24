@@ -8,11 +8,11 @@ export interface LabOrderPrintData {
     clinicName: string
     clinicAddress: string
     clinicPhone: string
+    clinicLogoUrl?: string
     clinicCofepris?: string
     doctorName: string
     doctorLicense: string
     doctorSpecialtyLicense: string
-    doctorUniversity: string
   }
 }
 
@@ -49,13 +49,15 @@ export function printLabOrder(data: LabOrderPrintData): void {
   body { font-family: Arial, sans-serif; font-size: 12px; color: #1e293b; background: #fff; }
   @page { size: letter; margin: 15mm; }
 
-  .header { background: #0369a1; color: #fff; padding: 14px 18px; border-radius: 4px 4px 0 0; }
+  .header { background: #0369a1; color: #fff; padding: 14px 18px; border-radius: 4px 4px 0 0; display: flex; align-items: center; gap: 14px; }
+  /* Tamaño mínimo para que la ® del logo se lea impresa: no reducir */
+  .header .logo { width: 128px; height: 92px; background: #fff; border-radius: 7px; padding: 4px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  .header .logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
   .header h1 { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
   .header .sub { font-size: 10px; opacity: .85; display: flex; gap: 16px; flex-wrap: wrap; }
 
   .doc-strip { background: #e0f2fe; padding: 10px 18px; display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid #bae6fd; }
   .doc-strip .name { font-weight: 700; font-size: 13px; color: #0c4a6e; }
-  .doc-strip .uni { font-size: 10px; color: #64748b; margin-top: 2px; }
   .doc-strip .cedulas { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
   .ced { font-family: monospace; font-size: 10px; padding: 2px 6px; border-radius: 4px; }
   .ced.general { background: #f1f5f9; color: #475569; }
@@ -95,18 +97,20 @@ export function printLabOrder(data: LabOrderPrintData): void {
 </head>
 <body>
   <div class="header">
-    <h1>${esc(clinic.clinicName)}</h1>
-    <div class="sub">
-      ${clinic.clinicAddress ? `<span>📍 ${esc(clinic.clinicAddress)}</span>` : ''}
-      ${clinic.clinicPhone ? `<span>📞 ${esc(clinic.clinicPhone)}</span>` : ''}
-      ${clinic.clinicCofepris ? `<span>COFEPRIS AF: ${esc(clinic.clinicCofepris)}</span>` : ''}
+    ${clinic.clinicLogoUrl ? `<div class="logo"><img src="${esc(clinic.clinicLogoUrl)}" alt="Logo del consultorio"/></div>` : ''}
+    <div>
+      <h1>${esc(clinic.clinicName)}</h1>
+      <div class="sub">
+        ${clinic.clinicAddress ? `<span>📍 ${esc(clinic.clinicAddress)}</span>` : ''}
+        ${clinic.clinicPhone ? `<span>📞 ${esc(clinic.clinicPhone)}</span>` : ''}
+        ${clinic.clinicCofepris ? `<span>COFEPRIS AF: ${esc(clinic.clinicCofepris)}</span>` : ''}
+      </div>
     </div>
   </div>
 
   <div class="doc-strip">
     <div>
       <div class="name">${esc(clinic.doctorName)}</div>
-      ${clinic.doctorUniversity ? `<div class="uni">${esc(clinic.doctorUniversity)}</div>` : ''}
     </div>
     <div class="cedulas">
       ${clinic.doctorLicense ? `<span class="ced general">Céd. Med. ${esc(clinic.doctorLicense)}</span>` : ''}

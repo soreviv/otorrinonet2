@@ -76,12 +76,12 @@ export function PublicFooter() {
             <Link href="/" className="inline-block">
               <div className="bg-white rounded-xl p-1.5 inline-flex">
                 <Image
-                  src="/assets/logo-consultorio.png"
+                  src="/assets/logo-consultorio-recortado.png"
                   alt="Logotipo del consultorio del Dr. Alejandro Viveros Domínguez, otorrinolaringólogo"
-                  width={36}
-                  height={36}
-                  sizes="36px"
-                  className="h-9 w-auto"
+                  width={986}
+                  height={684}
+                  sizes="115px"
+                  className="h-20 w-auto"
                 />
               </div>
             </Link>

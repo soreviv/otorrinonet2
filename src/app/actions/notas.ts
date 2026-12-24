@@ -154,6 +154,8 @@ function mapPrescription(
     doctorSpecialtyLicense: (clinicCfg.doctorSpecialtyLicense as string) ?? '',
     doctorUniversity: (clinicCfg.doctorUniversity as string) ?? '',
     doctorUniversityLogoUrl: (clinicCfg.doctorUniversityLogoUrl as string) ?? null,
+    doctorSpecialtyUniversity: (clinicCfg.doctorSpecialtyUniversity as string) ?? '',
+    doctorSpecialtyUniversityLogoUrl: (clinicCfg.doctorSpecialtyUniversityLogoUrl as string) ?? null,
     clinicName: (clinicCfg.clinicName as string) ?? '',
     clinicAddress: (clinicCfg.clinicAddress as string) ?? '',
     clinicPhone: (clinicCfg.clinicPhone as string) ?? '',

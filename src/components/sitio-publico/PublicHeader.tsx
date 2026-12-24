@@ -32,12 +32,12 @@ export function PublicHeader() {
 
           <Link href="/" className="flex items-center group">
             <Image
-              src="/assets/logo-consultorio.png"
+              src="/assets/logo-consultorio-recortado.png"
               alt="Logotipo del consultorio del Dr. Alejandro Viveros Domínguez, otorrinolaringólogo"
-              width={48}
-              height={48}
-              sizes="48px"
-              className="h-12 w-auto"
+              width={986}
+              height={684}
+              sizes="81px"
+              className="h-14 w-auto"
               priority
             />
           </Link>

@@ -156,6 +156,8 @@ export async function getPatientPrescriptions(patientId: string): Promise<Prescr
       doctorSpecialtyLicense: clinicCfg.doctorSpecialtyLicense ?? '',
       doctorUniversity: clinicCfg.doctorUniversity ?? '',
       doctorUniversityLogoUrl: clinicCfg.doctorUniversityLogoUrl ?? null,
+      doctorSpecialtyUniversity: clinicCfg.doctorSpecialtyUniversity ?? '',
+      doctorSpecialtyUniversityLogoUrl: clinicCfg.doctorSpecialtyUniversityLogoUrl ?? null,
       clinicName: clinicCfg.clinicName ?? '',
       clinicAddress: clinicCfg.clinicAddress ?? '',
       clinicPhone: clinicCfg.clinicPhone ?? '',

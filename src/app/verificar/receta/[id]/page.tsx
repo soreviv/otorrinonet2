@@ -97,7 +97,10 @@ export default async function VerificarRecetaPage({ params, searchParams }: Prop
               <Row icon={<FileText className="w-4 h-4 text-blue-400" />} label="Cédula de especialidad" value={cfg.doctorSpecialtyLicense} mono />
             )}
             {cfg.doctorUniversity && (
-              <Row icon={<Building2 className="w-4 h-4 text-slate-400" />} label="Universidad" value={cfg.doctorUniversity} />
+              <Row icon={<Building2 className="w-4 h-4 text-slate-400" />} label="Universidad (licenciatura)" value={cfg.doctorUniversity} />
+            )}
+            {cfg.doctorSpecialtyUniversity && (
+              <Row icon={<Building2 className="w-4 h-4 text-slate-400" />} label="Universidad (especialidad)" value={cfg.doctorSpecialtyUniversity} />
             )}
           </div>
         </div>

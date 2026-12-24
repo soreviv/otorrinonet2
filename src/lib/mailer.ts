@@ -52,7 +52,7 @@ function clinicEmail(): string | null {
 
 const FONTS = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600;9..40,700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">`
 
-const LOGO_URL = 'https://www.otorrinonet.com/assets/logo-otorrinonet-white.svg'
+const LOGO_URL = 'https://www.otorrinonet.com/assets/logo-consultorio-recortado.png'
 
 interface EmailLayoutOptions {
   headerBg?: string
@@ -74,8 +74,8 @@ function emailLayout(content: string, cfg: ClinicConfig, opts: EmailLayoutOption
   <!-- Header -->
   <tr><td style="background:${headerBg};padding:22px 28px;">
     <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
-      <td style="width:52px;padding-right:12px;vertical-align:middle;">
-        <img src="${LOGO_URL}" alt="OtorrinoNet" height="44" style="display:block;height:44px;width:auto;">
+      <td style="width:123px;padding-right:12px;vertical-align:middle;">
+        <img src="${LOGO_URL}" alt="Dr. Alejandro Viveros Domínguez®" width="111" height="77" style="display:block;width:111px;height:77px;border-radius:6px;">
       </td>
       <td style="vertical-align:middle;">
         <div style="font-family:'DM Sans',Arial,sans-serif;font-size:14px;font-weight:700;color:rgba(255,255,255,.92);line-height:1.2;">${esc(cfg.doctorName)}</div>

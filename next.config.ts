@@ -4,6 +4,10 @@ const nextConfig: NextConfig = {
   // Genera .next/standalone con un server.js autocontenido optimizado para producción.
   output: "standalone",
 
+  // Configuración envía hasta 4 imágenes de 200 KB (logo, 2 escudos y firma) en una sola
+  // Server Action; en base64 superan el límite predeterminado de 1 MB.
+  experimental: { serverActions: { bodySizeLimit: "2mb" } },
+
   images: {
     formats: ["image/avif", "image/webp"],
   },

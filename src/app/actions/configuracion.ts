@@ -25,6 +25,8 @@ export interface ClinicConfigData {
   doctorSpecialtyLicense: string
   doctorUniversity: string
   doctorUniversityLogoUrl: string
+  doctorSpecialtyUniversity: string
+  doctorSpecialtyUniversityLogoUrl: string
   doctorSignatureImageUrl: string
 }
 
@@ -73,6 +75,8 @@ export async function getClinicConfig(): Promise<ClinicConfigData> {
     doctorSpecialtyLicense: cfg?.doctorSpecialtyLicense ?? '',
     doctorUniversity: cfg?.doctorUniversity ?? '',
     doctorUniversityLogoUrl: cfg?.doctorUniversityLogoUrl ?? '',
+    doctorSpecialtyUniversity: cfg?.doctorSpecialtyUniversity ?? '',
+    doctorSpecialtyUniversityLogoUrl: cfg?.doctorSpecialtyUniversityLogoUrl ?? '',
     doctorSignatureImageUrl: cfg?.doctorSignatureImageUrl ?? '',
   }
 }
@@ -94,7 +98,8 @@ export async function saveClinicConfig(data: ClinicConfigData): Promise<void> {
   if (session.role !== 'medico') throw new Error('Sin autorización')
 
   validateDataUrl(data.clinicLogoUrl, 'Logo del consultorio')
-  validateDataUrl(data.doctorUniversityLogoUrl, 'Escudo de la universidad')
+  validateDataUrl(data.doctorUniversityLogoUrl, 'Escudo de la universidad de licenciatura')
+  validateDataUrl(data.doctorSpecialtyUniversityLogoUrl, 'Escudo de la universidad de especialidad')
   validateDataUrl(data.doctorSignatureImageUrl, 'Firma del médico')
 
   await prisma.clinicConfig.upsert({

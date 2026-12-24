@@ -419,6 +419,9 @@ model ClinicConfig {
   doctorSpecialtyLicense String?
   doctorUniversity       String?
   doctorUniversityLogoUrl  String? @db.Text
+  // doctorUniversity = licenciatura; estos dos = especialidad
+  doctorSpecialtyUniversity        String?
+  doctorSpecialtyUniversityLogoUrl String? @db.Text
   doctorSignatureImageUrl  String? @db.Text
   portalEnabled          Boolean  @default(false)
   portalTitle            String?

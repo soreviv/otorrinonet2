@@ -66,7 +66,10 @@ export function printConsent(consent: ConsentForm, cfg: ClinicConfig): void {
   .print-bar .btn-print:hover { background: #e0f2fe; }
   .print-bar .btn-close { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.45); border-radius: 5px; padding: 7px 14px; font-size: 12px; font-weight: 600; cursor: pointer; }
 
-  .header { background: #0369a1; color: #fff; padding: 12px 16px; border-radius: 4px 4px 0 0; }
+  .header { background: #0369a1; color: #fff; padding: 12px 16px; border-radius: 4px 4px 0 0; display: flex; align-items: center; gap: 14px; }
+  /* Tamaño mínimo para que la ® del logo se lea impresa: no reducir */
+  .header .logo { width: 128px; height: 92px; background: #fff; border-radius: 7px; padding: 4px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  .header .logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
   .header h1 { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 3px; }
   .header .sub { font-size: 10px; color: #e0f2fe; display: flex; gap: 14px; flex-wrap: wrap; }
 
@@ -117,11 +120,14 @@ export function printConsent(consent: ConsentForm, cfg: ClinicConfig): void {
   </div>
 
   <div class="header">
-    <h1>${esc(cfg.clinicName)}</h1>
-    <div class="sub">
-      ${cfg.clinicAddress ? `<span>${esc(cfg.clinicAddress)}</span>` : ''}
-      ${cfg.clinicPhone ? `<span>Tel. ${esc(cfg.clinicPhone)}</span>` : ''}
-      ${cfg.clues ? `<span>CLUES: ${esc(cfg.clues)}</span>` : ''}
+    ${cfg.clinicLogoUrl ? `<div class="logo"><img src="${esc(cfg.clinicLogoUrl)}" alt="Logo del consultorio"/></div>` : ''}
+    <div>
+      <h1>${esc(cfg.clinicName)}</h1>
+      <div class="sub">
+        ${cfg.clinicAddress ? `<span>${esc(cfg.clinicAddress)}</span>` : ''}
+        ${cfg.clinicPhone ? `<span>Tel. ${esc(cfg.clinicPhone)}</span>` : ''}
+        ${cfg.clues ? `<span>CLUES: ${esc(cfg.clues)}</span>` : ''}
+      </div>
     </div>
   </div>
 

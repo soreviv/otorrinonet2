@@ -58,8 +58,9 @@ export async function printPrescription(rx: Prescription): Promise<void> {
     border-radius: 4px 4px 0 0;
     display: flex; align-items: center; gap: 12px;
   }
+  /* Tamaño mínimo para que la ® del logo se lea impresa: no reducir */
   .header .clinic-logo {
-    width: 52px; height: 52px; background: #fff;
+    width: 128px; height: 92px; background: #fff;
     border-radius: 7px; padding: 4px; flex-shrink: 0;
     display: flex; align-items: center; justify-content: center;
   }
@@ -266,10 +267,12 @@ export async function printPrescription(rx: Prescription): Promise<void> {
   <!-- Doctor strip -->
   <div class="doc-strip">
     <div class="doc-info">
-      ${rx.doctorUniversityLogoUrl ? `<div class="uni-logo"><img src="${esc(rx.doctorUniversityLogoUrl)}" alt="Escudo universidad"/></div>` : ''}
+      ${rx.doctorUniversityLogoUrl ? `<div class="uni-logo"><img src="${esc(rx.doctorUniversityLogoUrl)}" alt="Escudo de la universidad de licenciatura"/></div>` : ''}
+      ${rx.doctorSpecialtyUniversityLogoUrl ? `<div class="uni-logo"><img src="${esc(rx.doctorSpecialtyUniversityLogoUrl)}" alt="Escudo de la universidad de especialidad"/></div>` : ''}
       <div>
         <div class="name">${esc(rx.doctorName)}</div>
-        ${rx.doctorUniversity ? `<div class="uni">${esc(rx.doctorUniversity)}</div>` : ''}
+        ${rx.doctorUniversity ? `<div class="uni">Licenciatura: ${esc(rx.doctorUniversity)}</div>` : ''}
+        ${rx.doctorSpecialtyUniversity ? `<div class="uni">Especialidad: ${esc(rx.doctorSpecialtyUniversity)}</div>` : ''}
       </div>
     </div>
     <div class="cedulas">

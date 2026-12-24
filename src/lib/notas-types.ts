@@ -84,6 +84,8 @@ export interface Prescription {
   doctorSpecialtyLicense: string
   doctorUniversity: string
   doctorUniversityLogoUrl?: string | null
+  doctorSpecialtyUniversity?: string
+  doctorSpecialtyUniversityLogoUrl?: string | null
   clinicName: string
   clinicAddress: string
   clinicPhone: string

@@ -127,7 +127,12 @@ export function PrescriptionDetail({
               <div>
                 <p className="text-xs text-sky-600 dark:text-sky-400 font-semibold uppercase tracking-wide">Médico</p>
                 <p className="text-sm font-bold text-slate-800 dark:text-slate-200 mt-0.5">{rx.doctorName}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{rx.doctorUniversity}</p>
+                {rx.doctorUniversity && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Licenciatura: {rx.doctorUniversity}</p>
+                )}
+                {rx.doctorSpecialtyUniversity && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Especialidad: {rx.doctorSpecialtyUniversity}</p>
+                )}
               </div>
               <div className="flex flex-col items-start sm:items-end gap-1">
                 <span className="text-xs font-mono text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-700 px-2 py-0.5 rounded">

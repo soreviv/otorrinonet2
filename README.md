@@ -195,7 +195,8 @@ src/e2e/
 | `DOCTOR_NAME` | Nombre completo del médico titular | Opcional |
 | `DOCTOR_LICENSE` | Cédula profesional de médico cirujano | Opcional |
 | `DOCTOR_SPECIALTY_LICENSE` | Cédula de especialidad en Otorrinolaringología | Opcional |
-| `DOCTOR_UNIVERSITY` | Universidad de titulación del médico | Opcional |
+| `DOCTOR_UNIVERSITY` | Universidad de licenciatura del médico | Opcional |
+| `DOCTOR_SPECIALTY_UNIVERSITY` | Universidad de especialidad del médico | Opcional |
 | `SEED_PASSWORD_MEDICO` | Contraseña inicial para el usuario médico en `seed.ts` | Opcional |
 | `SEED_PASSWORD_RECEPCIONISTA` | Contraseña inicial para recepción en `seed.ts` | Opcional |
 | `SEED_PASSWORD_ENFERMERA` | Contraseña inicial para enfermería en `seed.ts` | Opcional |

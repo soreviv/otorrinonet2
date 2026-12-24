@@ -64,7 +64,8 @@ export function printEvolutionNote(note: EvolutionNote, cfg: ClinicConfig): void
 
   /* Header */
   .header { background: #0369a1; color: #fff; padding: 13px 18px; border-radius: 4px 4px 0 0; display: flex; align-items: center; gap: 14px; }
-  .header .logo { width: 54px; height: 54px; background: #fff; border-radius: 8px; padding: 4px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  /* Tamaño mínimo para que la ® del logo se lea impresa: no reducir */
+  .header .logo { width: 128px; height: 92px; background: #fff; border-radius: 8px; padding: 4px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
   .header .logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
   .header h1 { font-size: 15px; font-weight: 700; margin-bottom: 3px; }
   .header .sub { font-size: 10px; opacity: .85; display: flex; gap: 14px; flex-wrap: wrap; }
@@ -72,10 +73,7 @@ export function printEvolutionNote(note: EvolutionNote, cfg: ClinicConfig): void
   /* Doctor strip */
   .doc-strip { background: #e0f2fe; padding: 9px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid #bae6fd; }
   .doc-strip .doc-info { display: flex; align-items: center; gap: 10px; }
-  .doc-strip .uni-logo { width: 36px; height: 36px; background: #fff; border-radius: 6px; padding: 3px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 1px solid #bae6fd; }
-  .doc-strip .uni-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
   .doc-strip .name { font-weight: 700; font-size: 12px; color: #0c4a6e; }
-  .doc-strip .uni { font-size: 10px; color: #64748b; margin-top: 1px; }
   .doc-strip .cedulas { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
   .ced { font-family: monospace; font-size: 10px; padding: 2px 6px; border-radius: 4px; }
   .ced.gen { background: #f1f5f9; color: #475569; }
@@ -154,10 +152,8 @@ export function printEvolutionNote(note: EvolutionNote, cfg: ClinicConfig): void
 <!-- Médico -->
 <div class="doc-strip">
   <div class="doc-info">
-    ${cfg.doctorUniversityLogoUrl ? `<div class="uni-logo"><img src="${esc(cfg.doctorUniversityLogoUrl)}" alt="Universidad"/></div>` : ''}
     <div>
       <div class="name">${esc(cfg.doctorName)}</div>
-      ${cfg.doctorUniversity ? `<div class="uni">${esc(cfg.doctorUniversity)}</div>` : ''}
     </div>
   </div>
   <div class="cedulas">
