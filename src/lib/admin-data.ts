@@ -14,7 +14,8 @@ export const SAMPLE_METRICS: DashboardMetrics = {
   fhirExportsThisMonth: 3,
   pendingArcoRequests: 2,
   encryptionActive: true,
-  lastBackup: '2026-04-19T03:00:00-06:00',
+  lastBackup: null,
+  backupOverdue: true,
   systemStatus: 'ok',
 }
 

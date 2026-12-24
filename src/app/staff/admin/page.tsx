@@ -3,18 +3,20 @@ import { verifySession } from '@/lib/dal'
 import { getSystemUsers, getAuditLogs, getArcoRequests, getFhirExports } from '@/app/actions/admin'
 import { SAMPLE_COMPLIANCE_BADGES, SAMPLE_METRICS, SAMPLE_PRIVACY_NOTICE } from '@/lib/admin-data'
 import { getClinicConfigFromDB } from '@/lib/clinic-config'
+import { getLastBackup } from '@/lib/last-backup'
 import { AdminClient } from './AdminClient'
 
 export default async function AdminPage() {
   const session = await verifySession()
   if (session.role !== 'medico') redirect('/staff/agenda')
 
-  const [users, auditLogs, arcoRequests, fhirExports, clinicCfg] = await Promise.all([
+  const [users, auditLogs, arcoRequests, fhirExports, clinicCfg, backup] = await Promise.all([
     getSystemUsers(),
     getAuditLogs(),
     getArcoRequests(),
     getFhirExports(),
     getClinicConfigFromDB(),
+    getLastBackup(),
   ])
 
   const now = new Date()
@@ -33,6 +35,8 @@ export default async function AdminPage() {
     pendingArcoRequests: arcoRequests.filter(r => r.status === 'pendiente').length,
     fhirExportsThisMonth: fhirThisMonth,
     accessesLast24h,
+    lastBackup: backup.date,
+    backupOverdue: backup.overdue,
   }
 
   return (

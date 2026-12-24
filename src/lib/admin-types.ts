@@ -13,7 +13,9 @@ export interface DashboardMetrics {
   fhirExportsThisMonth: number
   pendingArcoRequests: number
   encryptionActive: boolean
-  lastBackup: string
+  /** null = no se encontró ningún respaldo */
+  lastBackup: string | null
+  backupOverdue: boolean
   systemStatus: 'ok' | 'warning' | 'error'
 }
 

@@ -256,14 +256,17 @@ function DashboardTab({ metrics, complianceBadges, clinicInfo }: Pick<AdminDashb
           </div>
         </div>
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 shadow-sm flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 flex items-center justify-center">
+          <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${metrics.backupOverdue ? 'bg-rose-50 dark:bg-rose-900/20 text-rose-500' : 'bg-sky-50 dark:bg-sky-900/20 text-sky-600 dark:text-sky-400'}`}>
             <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
               <ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
             </svg>
           </div>
           <div>
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Último respaldo</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">{formatDateTime(metrics.lastBackup)}</p>
+            <p className={`text-xs ${metrics.backupOverdue ? 'text-rose-500' : 'text-slate-500 dark:text-slate-400'}`}>
+              {metrics.lastBackup ? formatDateTime(metrics.lastBackup) : 'No se encontró ningún respaldo'}
+              {metrics.lastBackup && metrics.backupOverdue && ' — atrasado, revisar'}
+            </p>
           </div>
         </div>
       </div>
