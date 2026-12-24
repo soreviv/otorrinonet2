@@ -157,8 +157,8 @@ model Appointment {
   notes            String?
   bookingSource    String    @default("staff")
   patientName      String?
-  patientEmail     String?
-  patientPhone     String?
+  patientEmail     String? // cifrado (lib/crypto)
+  patientPhone     String? // cifrado (lib/crypto)
   appointmentType  String?
   actionToken      String?   @unique
   patientConfirmed Boolean   @default(false)

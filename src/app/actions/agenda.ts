@@ -23,11 +23,11 @@ export async function getAppointments(): Promise<Appointment[]> {
 
     const phone = apt.patient
       ? (apt.patient.telefono ? decrypt(apt.patient.telefono) : '')
-      : apt.patientPhone ?? ''
+      : decrypt(apt.patientPhone ?? '')
 
     const email = apt.patient
       ? (apt.patient.email ? decrypt(apt.patient.email) : '')
-      : apt.patientEmail ?? ''
+      : decrypt(apt.patientEmail ?? '')
 
     return {
       id: apt.id,

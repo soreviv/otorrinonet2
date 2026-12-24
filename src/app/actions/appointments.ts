@@ -7,7 +7,7 @@ import { verifyTurnstileToken } from '@/lib/turnstile'
 import { prisma } from '@/lib/prisma'
 import type { Prisma } from '@/generated/prisma'
 import { getClinicConfigFromDB } from '@/lib/clinic-config'
-import { encrypt } from '@/lib/crypto'
+import { decrypt, encrypt } from '@/lib/crypto'
 import { findExistingPatient } from '@/lib/patient-matching'
 import { parseHispanicFullName, formatExpedienteNumber } from '@/lib/patient-utils'
 import {
@@ -119,8 +119,8 @@ export async function submitAppointmentRequest(
       notes: data.reason || null,
       bookingSource: 'portal',
       patientName: data.patientName,
-      patientEmail: data.email,
-      patientPhone: data.phone,
+      patientEmail: encrypt(data.email),
+      patientPhone: encrypt(data.phone),
       appointmentType: data.appointmentType ?? 'primera_vez',
       actionToken,
       patientId,
@@ -185,12 +185,13 @@ export async function cancelAppointmentByToken(
     data: { status: 'cancelada' },
   })
 
-  if (appointment.patientEmail && appointment.patientName) {
+  const patientEmail = appointment.patientEmail && decrypt(appointment.patientEmail)
+  if (patientEmail && appointment.patientName) {
     const cfg = await getClinicConfigFromDB()
     sendAppointmentCancellation(
       {
         patientName: appointment.patientName,
-        patientEmail: appointment.patientEmail,
+        patientEmail,
         fecha: formatInTimeZone(appointment.scheduledAt, CDMX, 'yyyy-MM-dd'),
         hora: formatInTimeZone(appointment.scheduledAt, CDMX, 'HH:mm'),
       },
@@ -202,7 +203,7 @@ export async function cancelAppointmentByToken(
   notifyClinicOfPatientChange({
     kind: 'cancelada',
     patientName: appointment.patientName,
-    patientEmail: appointment.patientEmail,
+    patientEmail,
     scheduledAt: appointment.scheduledAt,
   })
 
@@ -245,10 +246,11 @@ export async function rescheduleAppointmentByToken(
   }), appointment.id)
   if (!guardada) return { ok: false, error: HORARIO_OCUPADO }
 
-  if (appointment.patientEmail && appointment.patientName) {
+  const patientEmail = appointment.patientEmail && decrypt(appointment.patientEmail)
+  if (patientEmail && appointment.patientName) {
     const emailData: AppointmentEmailData = {
       patientName: appointment.patientName,
-      patientEmail: appointment.patientEmail,
+      patientEmail,
       fecha: newDate,
       hora: newTime,
       appointmentType: appointment.appointmentType ?? 'primera_vez',
@@ -262,7 +264,7 @@ export async function rescheduleAppointmentByToken(
   notifyClinicOfPatientChange({
     kind: 'reagendada',
     patientName: appointment.patientName,
-    patientEmail: appointment.patientEmail,
+    patientEmail,
     scheduledAt: appointment.scheduledAt,
     nuevaFecha: newDate,
     nuevaHora: newTime,

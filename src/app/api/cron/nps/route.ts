@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getClinicConfigFromDB } from '@/lib/clinic-config'
+import { decrypt } from '@/lib/crypto'
 import { sendNpsEmail } from '@/lib/mailer'
 import { contactInfo } from '@/lib/sitio-publico-data'
 
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
       await sendNpsEmail(
         {
           patientName: appt.patientName ?? 'Paciente',
-          patientEmail: appt.patientEmail!,
+          patientEmail: decrypt(appt.patientEmail!),
           whatsapp: contactInfo.whatsapp,
         },
         cfg,

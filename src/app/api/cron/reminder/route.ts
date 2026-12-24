@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { formatInTimeZone } from 'date-fns-tz'
 import { prisma } from '@/lib/prisma'
 import { getClinicConfigFromDB } from '@/lib/clinic-config'
+import { decrypt } from '@/lib/crypto'
 import { sendReminderEmail } from '@/lib/mailer'
 
 const CDMX = 'America/Mexico_City'
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest) {
       await sendReminderEmail(
         {
           patientName:     appt.patientName ?? 'Paciente',
-          patientEmail:    appt.patientEmail!,
+          patientEmail:    decrypt(appt.patientEmail!),
           fecha,
           hora,
           appointmentType: appt.appointmentType ?? 'primera_vez',
