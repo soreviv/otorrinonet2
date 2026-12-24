@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "postbuild": "chmod -R o+rX .next/",
+    "postbuild": "chmod o+x .next && chmod -R o+rX .next/static && chmod 600 .next/standalone/.env",
     "start": "next start",
     "lint": "eslint",
     "postinstall": "prisma generate",

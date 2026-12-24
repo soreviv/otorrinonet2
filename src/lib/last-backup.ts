@@ -16,7 +16,7 @@ export interface LastBackup {
 export async function getLastBackup(now = new Date(), dir = BACKUP_DIR): Promise<LastBackup> {
   try {
     const names = (await readdir(/* turbopackIgnore: true */ dir)).filter(n => BACKUP_FILE.test(n))
-    const files = await Promise.all(names.map(n => stat(/* turbopackIgnore: true */ join(dir, n))))
+    const files = await Promise.all(names.map(n => stat(join(/* turbopackIgnore: true */ dir, n))))
     const latest = Math.max(...files.filter(f => f.size > 0).map(f => f.mtimeMs))
     if (Number.isFinite(latest)) {
       return { date: new Date(latest).toISOString(), overdue: now.getTime() - latest > MAX_AGE_MS }
